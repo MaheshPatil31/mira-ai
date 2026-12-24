@@ -2,10 +2,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
-    { "source": "/", "destination": "/home.html" },
-    { "source": "/store", "destination": "/store.html" },
-    { "source": "/support", "destination": "/support.html" },
-    { "source": "/crm", "destination": "/crm.html" },
+    { "source": "/", "destination": "/home" },
     { "source": "/static/:path*", "destination": "/:path*" }
   ],
   "headers": [
