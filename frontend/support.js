@@ -267,6 +267,41 @@ function renderSessionHeader(verifiedCustomer, ticket) {
   }
 }
 
+async function readNdjsonStream(response, onEvent) {
+  if (!response.body) throw new Error("Streaming is not supported by this browser");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || "";
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      onEvent(JSON.parse(line));
+    }
+    if (done) break;
+  }
+  if (buffer.trim()) onEvent(JSON.parse(buffer));
+}
+
+function createStreamingBubble() {
+  const area = document.getElementById("chatArea");
+  const wrap = document.createElement("div");
+  wrap.className = "msg assistant";
+  const label = document.createElement("div");
+  label.className = "msg-label";
+  label.textContent = "Mira";
+  const bubble = document.createElement("div");
+  bubble.className = "msg-bubble";
+  wrap.appendChild(label);
+  wrap.appendChild(bubble);
+  area.appendChild(wrap);
+  area.scrollTop = area.scrollHeight;
+  return { wrap, bubble };
+}
+
 async function sendSupportMessage(text) {
   interruptMiraImmediately(false);
   isSendingTurn = true;
@@ -289,7 +324,7 @@ async function sendSupportMessage(text) {
   btn.textContent = "...";
 
   try {
-    const r = await fetch("/api/chat", {
+    const r = await fetch("/api/chat/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -300,7 +335,21 @@ async function sendSupportMessage(text) {
       }),
       signal: ctrl.signal,
     });
-    const d = await r.json();
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    let streamedBubble = null;
+    let d = null;
+    await readNdjsonStream(r, (event) => {
+      if (event.type === "delta") {
+        if (!streamedBubble) streamedBubble = createStreamingBubble();
+        streamedBubble.bubble.textContent += event.text || "";
+        const area = document.getElementById("chatArea");
+        area.scrollTop = area.scrollHeight;
+      } else if (event.type === "done") {
+        d = event;
+      }
+    });
+    if (!d) throw new Error("Streaming response ended without a completion event");
+    if (streamedBubble) streamedBubble.wrap.remove();
     if (myGen !== voiceTurnGen) return;
     inFlightController = null;
 

@@ -324,7 +324,9 @@ def seed_database(reset: bool = False) -> dict:
     }
     conn.close()
 
-    from backend.knowledge_base import ensure_kb_seeded
+    from backend.knowledge_base import ensure_kb_seeded, reset_kb_seed_cache
+    if reset:
+        reset_kb_seed_cache()
     ensure_kb_seeded()
 
     return {"seeded": True, "counts": counts}

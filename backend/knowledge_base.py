@@ -1,6 +1,7 @@
 import math
 import os
 import re
+from collections import OrderedDict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -14,6 +15,12 @@ EMBEDDING_DIMENSIONS = 768
 DEFAULT_GEMINI_EMBEDDING_MODEL = "gemini-embedding-001"
 DEFAULT_OPENAI_EMBEDDING_MODEL = "text-embedding-3-small"
 ENV_PATH = BASE_DIR / ".env"
+
+# Persistent HTTP client (reuses TLS socket across KB embedding requests) + LRU query embedding cache
+_EMBED_HTTP_CLIENT = httpx.Client(timeout=10.0)
+_QUERY_EMBED_CACHE: "OrderedDict[Tuple[str, str, str, str], List[float]]" = OrderedDict()
+_QUERY_EMBED_CACHE_MAX = 64
+_KB_SEEDED_VERIFIED = False
 
 DEFAULT_KB_ARTICLES: List[Dict[str, str]] = [
     {
@@ -174,7 +181,7 @@ def _request_embedding_vector(
         }
         if title and task_type == "RETRIEVAL_DOCUMENT":
             payload["title"] = title
-        resp = httpx.post(url, json=payload, timeout=10.0)
+        resp = _EMBED_HTTP_CLIENT.post(url, json=payload)
         resp.raise_for_status()
         values = (resp.json().get("embedding") or {}).get("values") or []
     elif provider == "openai":
@@ -185,7 +192,7 @@ def _request_embedding_vector(
             "input": text,
             "dimensions": EMBEDDING_DIMENSIONS,
         }
-        resp = httpx.post(url, headers=headers, json=payload, timeout=10.0)
+        resp = _EMBED_HTTP_CLIENT.post(url, headers=headers, json=payload)
         resp.raise_for_status()
         data = resp.json().get("data") or []
         values = data[0].get("embedding") if data else []
@@ -215,8 +222,17 @@ def generate_kb_embedding(
     if not cfg:
         return None
     provider, api_key, model = cfg
+    cache_key = (provider, model, task_type, clean)
+    if task_type == "RETRIEVAL_QUERY" and cache_key in _QUERY_EMBED_CACHE:
+        _QUERY_EMBED_CACHE.move_to_end(cache_key)
+        return _QUERY_EMBED_CACHE[cache_key], f"{provider}:{model}"
+
     try:
         vec = _request_embedding_vector(provider, api_key, model, clean, task_type=task_type, title=title)
+        if task_type == "RETRIEVAL_QUERY":
+            _QUERY_EMBED_CACHE[cache_key] = vec
+            if len(_QUERY_EMBED_CACHE) > _QUERY_EMBED_CACHE_MAX:
+                _QUERY_EMBED_CACHE.popitem(last=False)
         return vec, f"{provider}:{model}"
     except Exception:
         return None
@@ -314,22 +330,33 @@ def index_kb_article_chunks(article: Dict[str, Any]) -> int:
         conn.close()
 
 
+def reset_kb_seed_cache() -> None:
+    global _KB_SEEDED_VERIFIED
+    _KB_SEEDED_VERIFIED = False
+
+
 def ensure_kb_seeded() -> None:
+    global _KB_SEEDED_VERIFIED
+    if _KB_SEEDED_VERIFIED:
+        return
     conn = get_connection()
-    cur = conn.cursor()
-    count = cur.execute("SELECT COUNT(*) FROM kb_articles").fetchone()[0]
-    if count == 0:
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        for art in DEFAULT_KB_ARTICLES:
-            cur.execute(
-                """
-                INSERT INTO kb_articles (id, category, title, keywords, content, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                (art["id"], art["category"], art["title"], art["keywords"], art["content"], now),
-            )
-        conn.commit()
-    conn.close()
+    try:
+        cur = conn.cursor()
+        count = cur.execute("SELECT COUNT(*) FROM kb_articles").fetchone()[0]
+        if count == 0:
+            now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            for art in DEFAULT_KB_ARTICLES:
+                cur.execute(
+                    """
+                    INSERT INTO kb_articles (id, category, title, keywords, content, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (art["id"], art["category"], art["title"], art["keywords"], art["content"], now),
+                )
+            conn.commit()
+        _KB_SEEDED_VERIFIED = True
+    finally:
+        conn.close()
 
 
 def list_kb_articles() -> List[Dict[str, Any]]:

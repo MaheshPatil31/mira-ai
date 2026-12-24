@@ -1,6 +1,7 @@
 import json
 import os
 import sqlite3
+import threading
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
@@ -9,6 +10,10 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = BASE_DIR / "mira_support.db"
 load_dotenv(dotenv_path=BASE_DIR / ".env", override=False)
+
+_PG_POOL: Any = None
+_PG_POOL_DSN: str = ""
+_PG_POOL_LOCK = threading.Lock()
 
 
 def get_database_url() -> str:
@@ -114,8 +119,10 @@ class PostgresCompatCursor:
 
 
 class PostgresCompatConnection:
-    def __init__(self, pg_conn: Any):
+    def __init__(self, pg_conn: Any, pool: Any = None):
         self._conn = pg_conn
+        self._pool = pool
+        self._closed = False
 
     def cursor(self) -> PostgresCompatCursor:
         return PostgresCompatCursor(self._conn.cursor())
@@ -135,15 +142,69 @@ class PostgresCompatConnection:
         self._conn.commit()
 
     def close(self) -> None:
-        self._conn.close()
+        if self._closed:
+            return
+        self._closed = True
+        if self._pool is not None:
+            self._pool.putconn(self._conn)
+        else:
+            self._conn.close()
+
+
+def _get_or_create_pg_pool(dsn: str) -> Any:
+    global _PG_POOL, _PG_POOL_DSN
+    if _PG_POOL is not None and _PG_POOL_DSN == dsn:
+        return _PG_POOL
+    with _PG_POOL_LOCK:
+        if _PG_POOL is not None and _PG_POOL_DSN == dsn:
+            return _PG_POOL
+        if _PG_POOL is not None:
+            try:
+                _PG_POOL.close()
+            except Exception:
+                pass
+            _PG_POOL = None
+        from psycopg_pool import ConnectionPool
+
+        min_size = max(1, int(os.getenv("DB_POOL_MIN_SIZE", "1")))
+        max_size = max(min_size, int(os.getenv("DB_POOL_MAX_SIZE", "8")))
+        _PG_POOL = ConnectionPool(
+            conninfo=dsn,
+            min_size=min_size,
+            max_size=max_size,
+            max_idle=float(os.getenv("DB_POOL_MAX_IDLE_SECONDS", "240")),
+            reconnect_timeout=float(os.getenv("DB_POOL_RECONNECT_TIMEOUT_SECONDS", "15")),
+            kwargs={"prepare_threshold": None},
+            check=ConnectionPool.check_connection,
+            open=True,
+        )
+        _PG_POOL_DSN = dsn
+        return _PG_POOL
+
+
+def close_db_pool() -> None:
+    global _PG_POOL, _PG_POOL_DSN
+    with _PG_POOL_LOCK:
+        if _PG_POOL is not None:
+            try:
+                _PG_POOL.close()
+            except Exception:
+                pass
+            _PG_POOL = None
+            _PG_POOL_DSN = ""
 
 
 def get_connection():
     if is_postgres():
-        import psycopg
+        dsn = get_database_url()
+        try:
+            pool = _get_or_create_pg_pool(dsn)
+            return PostgresCompatConnection(pool.getconn(), pool=pool)
+        except ImportError:
+            import psycopg
 
-        pg_conn = psycopg.connect(get_database_url(), prepare_threshold=None)
-        return PostgresCompatConnection(pg_conn)
+            pg_conn = psycopg.connect(dsn, prepare_threshold=None)
+            return PostgresCompatConnection(pg_conn)
 
     conn = sqlite3.connect(str(DB_PATH), check_same_thread=False)
     conn.row_factory = sqlite3.Row

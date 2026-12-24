@@ -46,11 +46,14 @@ FRONTEND_DIR = BASE_DIR / "frontend"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    from backend.database import init_db
+    from backend.database import close_db_pool, init_db
     init_db()
     seed_database(reset=False)
     ensure_kb_seeded()
-    yield
+    try:
+        yield
+    finally:
+        close_db_pool()
 
 
 app = FastAPI(

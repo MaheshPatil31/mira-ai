@@ -1,4 +1,5 @@
 import json
+import asyncio
 import os
 import re
 from pathlib import Path
@@ -577,6 +578,17 @@ def _execute_tool(session_id: str, name: str, args: Dict[str, Any], executed_cal
     return clean_result
 
 
+async def _execute_tool_async(
+    session_id: str,
+    name: str,
+    args: Dict[str, Any],
+    executed_calls: List[Dict[str, Any]],
+    demo_events: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Run blocking database/embedding-backed tools off the async event loop."""
+    return await asyncio.to_thread(_execute_tool, session_id, name, args, executed_calls, demo_events)
+
+
 # =============================================================================
 # 1. GEMINI NATIVE FUNCTION-CALLING ENGINE
 # =============================================================================
@@ -641,7 +653,7 @@ async def _run_gemini(
         contents = [dict(c, parts=list(c["parts"])) for c in base_contents]
         gen_cfg = _gemini_low_latency_gen_config(model)
         try:
-            for _ in range(5):
+            for _ in range(max(1, int(os.getenv("MAX_LLM_TOOL_ROUNDS", "3")))):
                 payload = {
                     "system_instruction": {"parts": [{"text": sys_instruction}]},
                     "contents": contents,
@@ -678,7 +690,7 @@ async def _run_gemini(
                 for fc in fn_calls:
                     t_name = fc["name"]
                     t_args = fc.get("args", {}) or {}
-                    result = _execute_tool(session_id, t_name, t_args, executed_calls, demo_events)
+                    result = await _execute_tool_async(session_id, t_name, t_args, executed_calls, demo_events)
                     fn_responses.append({"functionResponse": {"name": t_name, "response": result}})
 
                 contents.append({"role": "user", "parts": fn_responses})
@@ -722,7 +734,7 @@ async def _run_openai_compatible(
 
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
 
-    for _ in range(5):
+    for _ in range(max(1, int(os.getenv("MAX_LLM_TOOL_ROUNDS", "3")))):
         payload = {
             "model": model,
             "messages": messages,
@@ -745,7 +757,7 @@ async def _run_openai_compatible(
         for tc in tool_calls:
             t_name = tc["function"]["name"]
             t_args = json.loads(tc["function"].get("arguments") or "{}")
-            result = _execute_tool(session_id, t_name, t_args, executed_calls, demo_events)
+            result = await _execute_tool_async(session_id, t_name, t_args, executed_calls, demo_events)
             messages.append(
                 {
                     "role": "tool",
@@ -892,6 +904,14 @@ def _try_tier0_fast_router(
     explicit_human = any(k in low for k in ["human supervisor", "talk to human", "talk to a human", "real person", "escalate", "सुपरवाइजर", "सीनियर"])
 
     if explicit_human or explicit_list or ord_id:
+        return _run_deterministic_mira(session_id, channel, target_lang, norm_text, history, executed_calls, demo_events)
+
+    kb_hint_words = [
+        "refund policy", "return policy", "return window", "warranty", "troubleshoot",
+        "bluetooth", "airbud", "earbud", "no signal", "usb-c", "keyboard", "factory reset",
+        "पॉलिसी", "वारंटी", "ब्लूटूथ", "इयरबड", "मॉनिटर", "कीबोर्ड", "रीसेट",
+    ]
+    if not ord_id and any(k in low for k in kb_hint_words):
         return _run_deterministic_mira(session_id, channel, target_lang, norm_text, history, executed_calls, demo_events)
 
     # Otherwise return None -> route to Gemini 3 Flash for natural generative conversation!
@@ -1268,6 +1288,66 @@ def _handle_address_change(
 # =============================================================================
 # MAIN ENTRYPOINT FOR CHAT & VOICE TURNS
 # =============================================================================
+def _finalize_turn(
+    session_id: str,
+    channel: str,
+    target_lang: str,
+    user_message: str,
+    reply: str,
+    history: List[Dict[str, str]],
+    executed_calls: List[Dict[str, Any]],
+    demo_events: List[Dict[str, Any]],
+    engine_used: str,
+) -> Dict[str, Any]:
+    """Persist a completed turn and build the response shared by normal/streaming paths."""
+    ui_cards, emails_sent = _build_ui_cards_and_emails(
+        executed_calls, session_id=session_id, user_text=user_message, reply_text=reply
+    )
+    history.append({"role": "assistant", "content": reply, "ui_cards": ui_cards})
+
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        saved_history = history[-30:]
+        cur.execute(
+            "UPDATE sessions SET messages_json = ? WHERE session_id = ?",
+            (json.dumps(saved_history), session_id),
+        )
+        conn.commit()
+
+        updated_session = dict_from_row(cur.execute("SELECT * FROM sessions WHERE session_id = ?", (session_id,)).fetchone())
+        verified_customer = None
+        if updated_session and updated_session.get("verified_customer_id"):
+            verified_customer = dict_from_row(
+                cur.execute(
+                    "SELECT id, name, email, phone, tier FROM customers WHERE id = ?",
+                    (updated_session["verified_customer_id"],),
+                ).fetchone()
+            )
+        ticket = None
+        if updated_session and updated_session.get("ticket_id"):
+            ticket = dict_from_row(cur.execute("SELECT * FROM tickets WHERE id = ?", (updated_session["ticket_id"],)).fetchone())
+    finally:
+        conn.close()
+
+    return {
+        "session_id": session_id,
+        "channel": channel,
+        "language": target_lang,
+        "reply": reply,
+        "ui_cards": ui_cards,
+        "emails_sent": emails_sent,
+        "message_count": len(saved_history),
+        "human_takeover": False,
+        "supervisor_name": None,
+        "engine": engine_used,
+        "tool_calls": executed_calls,
+        "demo_events": demo_events,
+        "verified_customer": verified_customer,
+        "ticket": ticket,
+    }
+
+
 async def run_mira_turn(session_id: str, user_message: str, channel: str = "chat", lang: str = "auto") -> Dict[str, Any]:
     conn = get_connection()
     cur = conn.cursor()
@@ -1334,7 +1414,15 @@ async def run_mira_turn(session_id: str, user_message: str, channel: str = "chat
     active_prov = _resolve_active_provider()
     engine_used = get_active_engine()
     try:
-        if active_prov == "gemini":
+        # Handle unambiguous requests locally before making an LLM round trip.
+        fast_reply = await asyncio.to_thread(
+            _try_tier0_fast_router,
+            session_id, channel, target_lang, user_message, history, executed_calls, demo_events,
+        ) if active_prov != "local" else None
+        if fast_reply is not None:
+            reply = fast_reply
+            engine_used = "Mira Tier-0 Fast Router"
+        elif active_prov == "gemini":
             reply = await _run_gemini(session_id, channel, target_lang, history, executed_calls, demo_events)
         elif active_prov in ("openai", "groq"):
             reply = await _run_openai_compatible(active_prov, session_id, channel, target_lang, history, executed_calls, demo_events)
@@ -1357,45 +1445,10 @@ async def run_mira_turn(session_id: str, user_message: str, channel: str = "chat
         engine_used = f"Fallback Smart Engine (LLM error: {type(exc).__name__})"
         reply = _run_deterministic_mira(session_id, channel, target_lang, user_message, history, executed_calls, demo_events)
 
-    ui_cards, emails_sent = _build_ui_cards_and_emails(executed_calls, session_id=session_id, user_text=user_message, reply_text=reply)
-    history.append({"role": "assistant", "content": reply, "ui_cards": ui_cards})
-
-    conn = get_connection()
-    cur = conn.cursor()
-    saved_history = history[-30:]
-    cur.execute(
-        "UPDATE sessions SET messages_json = ? WHERE session_id = ?",
-        (json.dumps(saved_history), session_id),
+    return _finalize_turn(
+        session_id, channel, target_lang, user_message, reply, history,
+        executed_calls, demo_events, engine_used,
     )
-    conn.commit()
-
-    updated_session = dict_from_row(cur.execute("SELECT * FROM sessions WHERE session_id = ?", (session_id,)).fetchone())
-    verified_customer = None
-    if updated_session and updated_session.get("verified_customer_id"):
-        verified_customer = dict_from_row(
-            cur.execute("SELECT id, name, email, phone, tier FROM customers WHERE id = ?", (updated_session["verified_customer_id"],)).fetchone()
-        )
-    ticket = None
-    if updated_session and updated_session.get("ticket_id"):
-        ticket = dict_from_row(cur.execute("SELECT * FROM tickets WHERE id = ?", (updated_session["ticket_id"],)).fetchone())
-    conn.close()
-
-    return {
-        "session_id": session_id,
-        "channel": channel,
-        "language": target_lang,
-        "reply": reply,
-        "ui_cards": ui_cards,
-        "emails_sent": emails_sent,
-        "message_count": len(saved_history),
-        "human_takeover": False,
-        "supervisor_name": None,
-        "engine": engine_used,
-        "tool_calls": executed_calls,
-        "demo_events": demo_events,
-        "verified_customer": verified_customer,
-        "ticket": ticket,
-    }
 
 
 async def _stream_gemini_events(
@@ -1491,7 +1544,7 @@ async def _stream_gemini_events(
             t_name = fc["name"]
             t_args = fc.get("args", {}) or {}
             yield {"type": "tool_start", "tool": t_name}
-            result = _execute_tool(session_id, t_name, t_args, executed_calls, demo_events)
+            result = await _execute_tool_async(session_id, t_name, t_args, executed_calls, demo_events)
             fn_responses.append({"functionResponse": {"name": t_name, "response": result}})
         contents.append({"role": "user", "parts": fn_responses})
 
@@ -1545,6 +1598,21 @@ async def stream_mira_turn(
     engine_used = get_active_engine()
     reply = ""
 
+    fast_reply = await asyncio.to_thread(
+        _try_tier0_fast_router,
+        session_id, channel, target_lang, user_message, history, executed_calls, demo_events,
+    )
+    if fast_reply is not None:
+        result = _finalize_turn(
+            session_id, channel, target_lang, user_message, fast_reply, history,
+            executed_calls, demo_events, "Mira Tier-0 Fast Router",
+        )
+        if result.get("reply"):
+            yield json.dumps({"type": "delta", "text": result["reply"]}) + "\n"
+            yield json.dumps({"type": "sentence", "text": result["reply"], "language": target_lang}) + "\n"
+        yield json.dumps({"type": "done", **result}) + "\n"
+        return
+
     try:
         async for evt in _stream_gemini_events(session_id, channel, target_lang, history, executed_calls, demo_events):
             if evt["type"] == "delta":
@@ -1564,47 +1632,11 @@ async def stream_mira_turn(
         yield json.dumps({"type": "done", **result}) + "\n"
         return
 
-    ui_cards, emails_sent = _build_ui_cards_and_emails(
-        executed_calls, session_id=session_id, user_text=user_message, reply_text=reply
+    result = _finalize_turn(
+        session_id, channel, target_lang, user_message, reply, history,
+        executed_calls, demo_events, engine_used,
     )
-    history.append({"role": "assistant", "content": reply, "ui_cards": ui_cards})
-
-    conn = get_connection()
-    cur = conn.cursor()
-    saved_history = history[-30:]
-    cur.execute("UPDATE sessions SET messages_json = ? WHERE session_id = ?", (json.dumps(saved_history), session_id))
-    conn.commit()
-
-    updated_session = dict_from_row(cur.execute("SELECT * FROM sessions WHERE session_id = ?", (session_id,)).fetchone())
-    verified_customer = None
-    if updated_session and updated_session.get("verified_customer_id"):
-        verified_customer = dict_from_row(
-            cur.execute("SELECT id, name, email, phone, tier FROM customers WHERE id = ?", (updated_session["verified_customer_id"],)).fetchone()
-        )
-    ticket = None
-    if updated_session and updated_session.get("ticket_id"):
-        ticket = dict_from_row(cur.execute("SELECT * FROM tickets WHERE id = ?", (updated_session["ticket_id"],)).fetchone())
-    conn.close()
-
-    yield json.dumps(
-        {
-            "type": "done",
-            "session_id": session_id,
-            "channel": channel,
-            "language": target_lang,
-            "reply": reply,
-            "ui_cards": ui_cards,
-            "emails_sent": emails_sent,
-            "message_count": len(saved_history),
-            "human_takeover": False,
-            "supervisor_name": None,
-            "engine": engine_used,
-            "tool_calls": executed_calls,
-            "demo_events": demo_events,
-            "verified_customer": verified_customer,
-            "ticket": ticket,
-        }
-    ) + "\n"
+    yield json.dumps({"type": "done", **result}) + "\n"
 
 
 def datetime_now_iso() -> str:
