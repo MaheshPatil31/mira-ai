@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Company CRM &amp; Supervisor Console — Mira AI</title>
+  <link rel="stylesheet" href="/static/shared.css" />
+  <style>
+    .crm-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 26px;
+    }
+    .kpi-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+    .kpi-num {
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .kpi-lbl {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .crm-shell {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    .crm-sidebar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px;
+      position: sticky;
+      top: 88px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .side-btn {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      text-align: left;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    .side-btn:hover {
+      color: var(--text);
+      background: var(--bg-soft);
+    }
+    .side-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .crm-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .crm-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+    .crm-item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .meta-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px 20px;
+      font-size: 13px;
+      color: var(--text-soft);
+      margin-top: 10px;
+    }
+    .code-block {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #070a11;
+      border: 1px solid var(--border);
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 12px;
+      color: var(--text-soft);
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+    table.clean-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    table.clean-table th,
+    table.clean-table td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    table.clean-table th {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    @media (max-width: 920px) {
+      .crm-kpis { grid-template-columns: repeat(2, 1fr); }
+      .crm-shell { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 620px) {
+      .crm-kpis { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+      .kpi-box { padding: 14px; }
+      .kpi-num { font-size: 23px; }
+      .crm-sidebar { position: static; display: grid; grid-template-columns: 1fr 1fr; }
+      .side-btn { padding: 10px; font-size: 12px; }
+      .meta-row { grid-template-columns: 1fr; }
+      .crm-item { padding: 16px; }
+      .page-header > div:last-child { width: 100%; justify-content: flex-start !important; flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="nav-brand">
+      <div class="nav-logo">M</div>
+      <span>Mira AI</span>
+    </a>
+
+    <nav class="nav-links">
+      <a href="/" class="nav-link">Home</a>
+      <a href="/store" class="nav-link">🛍️ NovaMart Store</a>
+      <a href="/support" class="nav-link">🎧 Customer Support</a>
+      <a href="/crm" class="nav-link active">🏢 Company CRM</a>
+    </nav>
+
+    <div class="nav-right">
+      <div class="engine-badge">
+        <span class="dot-green"></span>
+        <span id="navEngineText">Loading...</span>
+      </div>
+      <button class="btn btn-sm btn-ghost" id="btnOpenSettings">⚙️ LLM Key</button>
+    </div>
+  </header>
+
+  <main class="page-container">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Company CRM &amp; Supervisor Console</h1>
+        <p class="page-desc">Auto-syncs every 3 seconds. Monitor OMS &amp; Gateway records, Tier-2 escalations, and guardrail audit trails.</p>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <span class="pill pill-blue">OTP Gate: ON</span>
+        <span class="pill pill-blue">Tier-1 Cap: $50</span>
+        <span class="pill pill-blue">Return Window: 7d</span>
+        <button class="btn btn-sm btn-danger-soft" id="btnResetDb">↺ Reset Demo Data</button>
+      </div>
+    </div>
+
+    <!-- KPI Strip -->
+    <section class="crm-kpis">
+      <div class="kpi-box">
+        <div class="kpi-num" id="kpiTotalOrders">--</div>
+        <div class="kpi-lbl">Total Company Orders</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-num" style="color:#34d399;" id="kpiMiraResolved">--</div>
+        <div class="kpi-lbl">Auto-Resolved by Mira</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-num" style="color:#fbbf24;" id="kpiHumanQueue">--</div>
+        <div class="kpi-lbl">Tier-2 Supervisor Queue</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-num" style="color:#f87171;" id="kpiBlocks">--</div>
+        <div class="kpi-lbl">Security &amp; Policy Blocks</div>
+      </div>
+    </section>
+
+    <!-- Sidebar + Focused Content Area -->
+    <section class="crm-shell">
+      <aside class="crm-sidebar">
+        <button class="side-btn active" data-section="orders">📦 Live &amp; Hero Orders</button>
+        <button class="side-btn" data-section="tickets">🎫 Tickets &amp; Live Takeover</button>
+        <button class="side-btn" data-section="kb">📚 Knowledge Base</button>
+        <button class="side-btn" data-section="audit">🛡️ Guardrail Audit Logs</button>
+        <button class="side-btn" data-section="background">🏢 Background Orders (45+)</button>
+      </aside>
+
+      <div>
+        <div id="sec-orders" class="crm-list"></div>
+        <div id="sec-tickets" class="crm-list hidden"></div>
+        <div id="sec-kb" class="hidden">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <div>
+              <h3 style="font-size:17px;">Company Policies &amp; Troubleshooting Guides</h3>
+              <p style="font-size:13px; color:var(--muted);">Mira searches these articles via <code>search_knowledge_base()</code> without requiring OTP.</p>
+            </div>
+            <button class="btn btn-sm btn-primary" id="btnOpenKbModal">+ Add Article</button>
+          </div>
+          <div id="kbArticlesList" class="crm-list"></div>
+        </div>
+        <div id="sec-audit" class="crm-list hidden"></div>
+        <div id="sec-background" class="card hidden"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Live Supervisor Takeover Chat Modal -->
+  <div class="modal-backdrop hidden" id="takeoverModal">
+    <div class="modal-card" style="width:620px; max-height:86vh; display:flex; flex-direction:column;">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:12px; border-bottom:1px solid var(--border);">
+        <div>
+          <h3 id="toModalTitle" style="font-size:16.5px;">Live Ticket Takeover</h3>
+          <div id="toModalSub" style="font-size:12px; color:var(--muted);"></div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="btn btn-xs btn-success-soft" id="btnToggleTakeoverState">👨‍💼 Take Over Chat</button>
+          <button class="btn btn-xs btn-ghost" id="btnCloseTakeover">✕</button>
+        </div>
+      </div>
+
+      <div id="toTranscriptBox" style="flex:1; overflow-y:auto; padding:16px 4px; display:flex; flex-direction:column; gap:10px; min-height:260px; max-height:420px;"></div>
+
+      <form id="toReplyForm" style="display:flex; gap:8px; padding-top:12px; border-top:1px solid var(--border);">
+        <input type="text" id="toReplyInput" class="input" placeholder="Send live message to customer as Rahul (Tier-2 Supervisor)..." autocomplete="off" />
+        <button type="submit" class="btn btn-primary">Send Reply</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Knowledge Base Article Modal -->
+  <div class="modal-backdrop hidden" id="kbModal">
+    <div class="modal-card" style="width:520px;">
+      <h3 style="margin-bottom:12px;">Add Knowledge Base Article</h3>
+      <form id="kbCreateForm">
+        <div style="display:grid; grid-template-columns:1fr 2fr; gap:10px;">
+          <div class="form-group">
+            <label>Category</label>
+            <select id="kbCategory" class="input">
+              <option value="Policy">Policy</option>
+              <option value="Troubleshooting">Troubleshooting</option>
+              <option value="Warranty & Payments">Warranty &amp; Payments</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Article Title</label>
+            <input type="text" id="kbTitle" class="input" placeholder="e.g., Smart Fitness Band Water Resistance Policy" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Search Keywords</label>
+          <input type="text" id="kbKeywords" class="input" placeholder="fitness band water swim waterproof warranty" required />
+        </div>
+        <div class="form-group">
+          <label>Official Guidance / Steps</label>
+          <textarea id="kbContent" class="input" rows="4" placeholder="Write the exact troubleshooting steps or policy Mira should share..." required></textarea>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:14px;">
+          <button type="button" class="btn btn-ghost" id="btnCloseKbModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Article</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- LLM Key Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal-card">
+      <h3 style="margin-bottom:8px;">Configure Mira's AI Engine</h3>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:16px;">
+        Switch between the built-in zero-key engine or paste a Gemini / OpenAI API key.
+      </p>
+      <div class="form-group">
+        <label>Provider</label>
+        <select id="providerSelect" class="input">
+          <option value="gemini">Google Gemini (gemini-3-flash-preview • Fast)</option>
+          <option value="openai">OpenAI (gpt-4o-mini)</option>
+          <option value="local">Built-in Smart Deterministic Engine</option>
+        </select>
+      </div>
+      <div class="form-group" id="apiKeyGroup">
+        <label>API Key</label>
+        <input type="password" id="apiKeyInput" class="input" placeholder="Paste API key..." />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
+        <button class="btn btn-ghost" id="btnCloseSettings">Cancel</button>
+        <button class="btn btn-primary" id="btnSaveSettings">Save Engine</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/shared.js"></script>
+  <script src="/static/crm.js"></script>
+</body>
+</html>

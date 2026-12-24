@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mira AI — Autonomous Voice & Chat Support Console</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">M</div>
+      <div>
+        <div class="brand-title">Mira AI <span class="badge-accent">Tier-1 Autonomous Executive</span></div>
+        <div class="brand-sub">NovaMart Customer Operations &bull; Storefront + Voice + Chat + Guarded Tools</div>
+      </div>
+    </div>
+
+    <div class="nav-switcher">
+      <button class="nav-tab active" data-view="console" id="navViewConsole">🎧 Support &amp; CRM Console</button>
+      <button class="nav-tab" data-view="store" id="navViewStore">🛍️ NovaMart Storefront <span class="nav-pill-new">Live</span></button>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="engine-pill" id="enginePill" title="Active AI Reasoning Engine">
+        <span class="dot-live"></span>
+        <span id="engineText">Loading engine...</span>
+      </div>
+      <button class="btn btn-ghost" id="btnOpenSettings">⚙️ LLM API Key</button>
+      <button class="btn btn-danger-soft" id="btnResetDemo">↺ Reset Demo Data</button>
+    </div>
+  </header>
+
+  <!-- Main Split Showcase Grid (SUPPORT & CRM CONSOLE) -->
+  <main class="workspace" id="consoleWorkspace">
+    <!-- LEFT PANEL: CUSTOMER SIDE (CHAT & VOICE WITH MIRA) -->
+    <section class="panel customer-panel">
+      <div class="panel-header">
+        <div class="mode-tabs">
+          <button class="mode-tab active" data-mode="chat" id="tabModeChat">💬 Customer Chat</button>
+          <button class="mode-tab" data-mode="voice" id="tabModeVoice">🎙️ Voice Call with Mira</button>
+        </div>
+        <button class="btn btn-xs btn-ghost" id="btnNewSession" title="Start a fresh unverified customer session">+ New Session</button>
+      </div>
+
+      <!-- Session Security & Ticket Banner -->
+      <div class="session-bar">
+        <div class="auth-status unverified" id="authBadge">
+          🔒 Unverified Caller (OTP Required)
+        </div>
+        <div class="ticket-badge" id="ticketBadge">No Active Ticket</div>
+      </div>
+
+      <!-- Simulated Customer Phone SMS Toast (pops up when OTP is sent) -->
+      <div class="sms-toast hidden" id="smsToast">
+        <div class="sms-icon">📱</div>
+        <div class="sms-body">
+          <div class="sms-title">Simulated Customer Phone SMS <span id="smsPhone"></span></div>
+          <div class="sms-text">NovaMart Security: Your verification code for <strong>Mira AI</strong> is <span class="otp-code" id="smsOtpCode">------</span></div>
+        </div>
+        <button class="btn btn-xs btn-primary" id="btnPasteOtp">Verify OTP</button>
+      </div>
+
+      <!-- CHAT MODE VIEW -->
+      <div class="chat-container" id="chatView">
+        <div class="messages" id="messagesList"></div>
+      </div>
+
+      <!-- VOICE CALL MODE VIEW -->
+      <div class="voice-container hidden" id="voiceView">
+        <div class="voice-stage">
+          <div class="orb-wrapper" id="voiceOrb">
+            <div class="orb-ring ring-1"></div>
+            <div class="orb-ring ring-2"></div>
+            <div class="orb-core" id="orbCore">MIRA</div>
+          </div>
+          <div class="mic-meter-wrap" title="Live Microphone Input Level">
+            <div class="mic-meter-fill" id="micMeterFill"></div>
+          </div>
+          <div class="voice-state-label" id="voiceStateLabel">Ready for Voice Call</div>
+          <div class="voice-sub-label" id="voiceTranscriptPreview">
+            Click "Start Voice Call" to talk naturally with Mira. When you pause speaking, Mira replies automatically!
+          </div>
+
+          <div class="voice-controls">
+            <button class="btn-mic" id="btnMicToggle">
+              <span id="micIcon">📞</span>
+              <span id="micBtnLabel">Start Voice Call</span>
+            </button>
+            <button class="btn btn-primary btn-sm hidden" id="btnFinishUtterance">✓ Send Speech Now</button>
+            <button class="btn btn-danger-soft btn-sm hidden" id="btnEndCall">📵 End Call</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shared Input Composer + Quick Hero Scenario Launcher -->
+      <div class="composer-area">
+        <div class="scenario-strip">
+          <span class="strip-label">Demo Scenarios:</span>
+          <button class="chip" data-prompt="My phone number is 9876543210">🔑 0. Verify (9876543210)</button>
+          <button class="chip" data-prompt="Money was deducted for ORD-1001 via UPI, why is it still pending?">💳 1. ORD-1001 Payment Sync</button>
+          <button class="chip" data-prompt="Please update delivery address for ORD-1002 to 88 Koramangala 4th Block, Bengaluru 560034">📍 2. ORD-1002 Address Edit</button>
+          <button class="chip" data-prompt="Change delivery address for ORD-1003 to 19 Whitefield Main Road, Bengaluru 560066">🚚 3. ORD-1003 In-Transit Lock</button>
+          <button class="chip" data-prompt="ORD-1004 arrived with cracked glass, please issue a refund">✅ 4. ORD-1004 $28 Auto-Refund</button>
+          <button class="chip" data-prompt="The monitor in ORD-1005 arrived damaged, I need a full $240 refund">🛡️ 5. ORD-1005 $240 Limit Escalation</button>
+          <button class="chip" data-prompt="I want a refund for ORD-1006">📅 6. ORD-1006 20-Day Window</button>
+        </div>
+
+        <form class="composer-form" id="chatForm">
+          <input
+            type="text"
+            id="chatInput"
+            placeholder="Message Mira (or use the Demo Scenario chips above)..."
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-primary" id="btnSend">Send →</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: COMPANY SIDE (LIVE CRM, OMS/GATEWAY DB, AUDIT TRAIL, TICKETS) -->
+    <section class="panel admin-panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Company Backend &amp; Supervisor Console</h2>
+          <p class="panel-subtitle">Watch Mira read &amp; mutate OMS, Payment Gateway, and Tickets under strict guardrails</p>
+        </div>
+        <div class="policy-pills">
+          <span class="policy-tag">OTP Gate: ON</span>
+          <span class="policy-tag">Tier-1 Refund Cap: $50</span>
+          <span class="policy-tag">Return Window: 7d</span>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-value" id="kpiOrders">--</div>
+          <div class="kpi-label">Company Orders</div>
+        </div>
+        <div class="kpi-card kpi-green">
+          <div class="kpi-value" id="kpiResolved">--</div>
+          <div class="kpi-label">Auto-Resolved by Mira</div>
+        </div>
+        <div class="kpi-card kpi-amber">
+          <div class="kpi-value" id="kpiEscalated">--</div>
+          <div class="kpi-label">Tier-2 Human Queue</div>
+        </div>
+        <div class="kpi-card kpi-red">
+          <div class="kpi-value" id="kpiBlocked">--</div>
+          <div class="kpi-label">Guardrail Blocks</div>
+        </div>
+      </div>
+
+      <!-- Admin Sub-Tabs -->
+      <div class="admin-tabs">
+        <button class="admin-tab active" data-tab="hero">📦 Live &amp; Hero Orders (DB)</button>
+        <button class="admin-tab" data-tab="audit">🛡️ Guardrail &amp; Tool Audit Logs</button>
+        <button class="admin-tab" data-tab="tickets">🎫 Tickets &amp; Tier-2 Queue</button>
+        <button class="admin-tab" data-tab="allorders">🏢 Background Orders (45+)</button>
+      </div>
+
+      <div class="admin-content">
+        <!-- TAB 1: Hero Orders Live State -->
+        <div class="tab-pane active" id="pane-hero">
+          <div id="heroOrdersList" class="cards-stack"></div>
+        </div>
+
+        <!-- TAB 2: Audit Logs -->
+        <div class="tab-pane hidden" id="pane-audit">
+          <div id="auditLogsList" class="cards-stack"></div>
+        </div>
+
+        <!-- TAB 3: Tickets & Human Supervisor Queue -->
+        <div class="tab-pane hidden" id="pane-tickets">
+          <div id="ticketsList" class="cards-stack"></div>
+        </div>
+
+        <!-- TAB 4: Background Company Orders -->
+        <div class="tab-pane hidden" id="pane-allorders">
+          <div id="recentOrdersTable" class="table-wrap"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- NOVAMART MINI E-COMMERCE STOREFRONT & INCIDENT SIMULATOR VIEW -->
+  <main class="workspace hidden" id="storeWorkspace">
+    <!-- LEFT: CATALOG & CHECKOUT WITH INCIDENT INJECTOR -->
+    <section class="panel store-catalog-panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">🛍️ NovaMart Live Storefront</h2>
+          <p class="panel-subtitle">Pick a product, optionally inject a real-world payment or shipping glitch, then call Mira to solve it</p>
+        </div>
+        <button class="btn btn-xs btn-ghost" id="btnPresetNewUser">👤 Try Custom New Customer</button>
+      </div>
+
+      <div class="store-scroll">
+        <div class="section-label">1. Select Product(s) to Order</div>
+        <div class="catalog-grid" id="storeCatalogGrid"></div>
+
+        <form id="storeCheckoutForm" class="checkout-box">
+          <div class="section-label">2. Customer Account &amp; Delivery Details</div>
+          <div class="checkout-grid-3">
+            <div class="form-group">
+              <label>Customer Name</label>
+              <input type="text" id="stName" value="Aarav Sharma" required />
+            </div>
+            <div class="form-group">
+              <label>Phone (Used for Mira OTP)</label>
+              <input type="text" id="stPhone" value="9876543210" required />
+            </div>
+            <div class="form-group">
+              <label>Email</label>
+              <input type="email" id="stEmail" value="aarav@example.com" required />
+            </div>
+          </div>
+
+          <div class="checkout-grid-2">
+            <div class="form-group">
+              <label>Shipping Address</label>
+              <input type="text" id="stAddress" value="42 MG Road, Indiranagar, Bengaluru 560038" required />
+            </div>
+            <div class="form-group">
+              <label>Payment Method</label>
+              <select id="stPayMethod">
+                <option value="UPI">UPI (Instant)</option>
+                <option value="Credit Card">Credit Card</option>
+                <option value="Debit Card">Debit Card</option>
+                <option value="NetBanking">NetBanking</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>3. Checkout Behavior / Chaos Incident Simulator</label>
+            <select id="stScenarioMode" class="glitch-select">
+              <option value="payment_glitch">⚡ Glitch: Money Deducted (CAPTURED), Webhook Dropped (Order Stuck PAYMENT_PENDING)</option>
+              <option value="normal">✅ Normal Order (PROCESSING / Not Dispatched — test Address Change or Cancellation)</option>
+              <option value="in_transit">🚚 Glitch: Already Dispatched / IN_TRANSIT (Locks Direct Address Edit &amp; Cancellation)</option>
+              <option value="delivered_damaged">📦 Glitch: Delivered Damaged Today (Auto-Refund if &le; $50, Supervisor Escalation if &gt; $50)</option>
+              <option value="delivered_expired">📅 Glitch: Delivered 18 Days Ago (Triggers 7-Day Expired Return Window Policy)</option>
+            </select>
+          </div>
+
+          <div class="checkout-footer">
+            <div class="cart-total-box">
+              Selected Total: <strong id="stTotalAmount">$29.00</strong>
+              <span class="cart-policy-hint" id="stPolicyHint">(Within $50 Tier-1 Auto-Refund Cap)</span>
+            </div>
+            <button type="submit" class="btn btn-primary" id="btnPlaceOrder">💳 Pay &amp; Place Live Order →</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- RIGHT: RECEIPT & CUSTOMER ORDERS WITH LIVE CHAOS MUTATORS -->
+    <section class="panel store-orders-panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">📋 Customer's Live Orders &amp; Chaos Controls</h2>
+          <p class="panel-subtitle">Break or mutate any order state below, then jump straight into Chat or Voice Call with Mira</p>
+        </div>
+        <button class="btn btn-xs btn-ghost" id="btnRefreshStoreOrders">↻ Refresh</button>
+      </div>
+
+      <div class="store-scroll">
+        <!-- Latest Receipt Banner -->
+        <div id="latestReceiptCard" class="receipt-banner hidden"></div>
+
+        <!-- Customer Orders List -->
+        <div id="storeCustomerOrders" class="cards-stack"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- LLM API Key Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Configure Mira's LLM Brain</h3>
+        <button class="btn-close" id="btnCloseSettings">&times;</button>
+      </div>
+      <p class="modal-desc">
+        Mira works out-of-the-box with her built-in <strong>Smart Deterministic Tool Engine</strong>. Paste a
+        <strong>Gemini</strong> or <strong>OpenAI</strong> API key below anytime to switch to full generative LLM function calling.
+      </p>
+      <div class="form-group">
+        <label>Provider</label>
+        <select id="providerSelect">
+          <option value="gemini">Google Gemini (gemini-2.5-flash)</option>
+          <option value="openai">OpenAI (gpt-4o-mini)</option>
+          <option value="local">Built-in Smart Deterministic Engine (No API Key)</option>
+        </select>
+      </div>
+      <div class="form-group" id="apiKeyGroup">
+        <label>API Key</label>
+        <input type="password" id="apiKeyInput" placeholder="Paste API key here (stored in server memory only)..." />
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="btnCancelSettings">Cancel</button>
+        <button class="btn btn-primary" id="btnSaveSettings">Save &amp; Switch Engine</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+name: Mira AI CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate-and-test:
+    name: Lint, Syntax & Guardrail E2E Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Block accidental secret leaks
+        run: |
+          if git grep -E "(AIza[0-9A-Za-z_-]{30,}|gsk_[0-9A-Za-z]{30,}|sk-[0-9A-Za-z]{30,})" -- ':!.github/workflows/ci.yml'; then
+            echo "❌ Detected hardcoded API key in tracked files!"
+            exit 1
+          fi
+
+      - name: Validate Frontend JavaScript syntax
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: |
+          for f in frontend/*.js; do
+            node --check "$f"
+          done
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install system audio dependency & Python packages
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends flac
+          pip install -r requirements.txt
+
+      - name: Compile Python modules
+        run: python -m compileall -q backend tests
+
+      - name: Run End-to-End Scenarios, Voice & Security Guardrail Verification
+        env:
+          MIRA_TEST_FORCE_LOCAL: "1"
+        run: python -m tests.test_scenarios
+
+  trigger-render-deploy:
+    name: Trigger Render CD Hook (Optional)
+    needs: validate-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render Deploy Hook if configured
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            curl -fsSL -X POST "$RENDER_DEPLOY_HOOK_URL"
+            echo "✅ Triggered Render production deploy!"
+          else
+            echo "ℹ️ RENDER_DEPLOY_HOOK_URL secret not set (Render native GitHub auto-deploy handles deployment)."
+          fi

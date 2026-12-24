@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mira AI — Autonomous Customer Support Platform</title>
+  <link rel="stylesheet" href="/static/shared.css" />
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="nav-brand">
+      <div class="nav-logo">M</div>
+      <span>Mira AI</span>
+    </a>
+
+    <nav class="nav-links">
+      <a href="/" class="nav-link active">Home</a>
+      <a href="/store" class="nav-link">🛍️ NovaMart Store</a>
+      <a href="/support" class="nav-link">🎧 Customer Support</a>
+      <a href="/crm" class="nav-link">🏢 Company CRM</a>
+    </nav>
+
+    <div class="nav-right">
+      <div class="engine-badge">
+        <span class="dot-green"></span>
+        <span id="navEngineText">Loading...</span>
+      </div>
+      <button class="btn btn-sm btn-ghost" id="btnOpenSettings">⚙️ LLM Key</button>
+    </div>
+  </header>
+
+  <main class="page-container">
+    <section class="hero-banner">
+      <span class="hero-eyebrow">NovaMart Autonomous Operations</span>
+      <h1>Meet Mira — Your Voice &amp; Chat Customer Care Executive</h1>
+      <p>
+        Experience every side of modern AI customer operations across three clean, dedicated portals—from shopping as a customer, to talking with Mira over Voice or Chat, to supervising backend guardrails.
+      </p>
+    </section>
+
+    <section class="portal-grid">
+      <!-- Portal 1: Storefront -->
+      <a href="/store" class="portal-card">
+        <div>
+          <div class="portal-icon">🛍️</div>
+          <h3>1. NovaMart Store</h3>
+          <p>
+            Browse products, place live orders under your own phone number, and optionally simulate payment webhook drops or damaged deliveries.
+          </p>
+        </div>
+        <span class="btn btn-ghost" style="width:100%;">Open Storefront →</span>
+      </a>
+
+      <!-- Portal 2: Customer Support -->
+      <a href="/support" class="portal-card" style="border-color: rgba(99, 102, 241, 0.55);">
+        <div>
+          <div class="portal-icon" style="background: rgba(6, 182, 212, 0.16);">🎙️</div>
+          <h3>2. Talk to Mira (Chat &amp; Voice)</h3>
+          <p>
+            A clean, distraction-free customer support portal. Verify via OTP, speak naturally on a live voice call, or chat to resolve payment, delivery, and refund issues.
+          </p>
+        </div>
+        <span class="btn btn-primary" style="width:100%;">Talk to Mira →</span>
+      </a>
+
+      <!-- Portal 3: Company CRM -->
+      <a href="/crm" class="portal-card">
+        <div>
+          <div class="portal-icon" style="background: rgba(16, 185, 129, 0.16);">🏢</div>
+          <h3>3. Company CRM &amp; Supervisor</h3>
+          <p>
+            Inspect the live OMS &amp; Payment Gateway tables, review security guardrail blocks, approve escalated high-value refunds (&gt; $50), or reset demo data.
+          </p>
+        </div>
+        <span class="btn btn-ghost" style="width:100%;">Open Company CRM →</span>
+      </a>
+    </section>
+  </main>
+
+  <!-- LLM Key Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal-card">
+      <h3 style="margin-bottom:8px;">Configure Mira's AI Engine</h3>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:16px;">
+        Switch between the built-in zero-key engine or paste a Gemini / OpenAI API key for full generative conversations.
+      </p>
+      <div class="form-group">
+        <label>Provider</label>
+        <select id="providerSelect" class="input">
+          <option value="gemini">Google Gemini (gemini-3-flash-preview • Fast)</option>
+          <option value="openai">OpenAI (gpt-4o-mini)</option>
+          <option value="local">Built-in Smart Deterministic Engine</option>
+        </select>
+      </div>
+      <div class="form-group" id="apiKeyGroup">
+        <label>API Key</label>
+        <input type="password" id="apiKeyInput" class="input" placeholder="Paste API key..." />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
+        <button class="btn btn-ghost" id="btnCloseSettings">Cancel</button>
+        <button class="btn btn-primary" id="btnSaveSettings">Save Engine</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/shared.js"></script>
+</body>
+</html>

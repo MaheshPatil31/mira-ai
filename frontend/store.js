@@ -1,0 +1,195 @@
+let catalog = [];
+let selectedSkus = new Set(["SKU-101"]);
+
+document.addEventListener("DOMContentLoaded", async () => {
+  document.getElementById("tabShop").addEventListener("click", () => switchStorePane("shop"));
+  document.getElementById("tabMyOrders").addEventListener("click", () => {
+    document.getElementById("lookupPhone").value = document.getElementById("stPhone").value.trim() || "9876543210";
+    switchStorePane("orders");
+    loadCustomerOrders();
+  });
+
+  document.getElementById("btnLookupOrders").addEventListener("click", loadCustomerOrders);
+  document.getElementById("checkoutForm").addEventListener("submit", submitCheckout);
+  document.getElementById("btnRandomCustomer").addEventListener("click", () => {
+    const r = Math.floor(1000 + Math.random() * 9000);
+    document.getElementById("stName").value = "Rohan Verma";
+    document.getElementById("stPhone").value = `998877${r}`;
+    document.getElementById("stEmail").value = `rohan.${r}@example.com`;
+    document.getElementById("stAddress").value = "14 Banjara Hills Road No 12, Hyderabad 500034";
+    document.getElementById("lookupPhone").value = `998877${r}`;
+  });
+
+  await fetchCatalog();
+});
+
+function switchStorePane(pane) {
+  document.getElementById("tabShop").classList.toggle("active", pane === "shop");
+  document.getElementById("tabMyOrders").classList.toggle("active", pane === "orders");
+  document.getElementById("paneShop").classList.toggle("hidden", pane !== "shop");
+  document.getElementById("paneOrders").classList.toggle("hidden", pane !== "orders");
+}
+
+async function fetchCatalog() {
+  const r = await fetch("/api/store/catalog");
+  const d = await r.json();
+  catalog = d.products || [];
+  renderCatalog();
+}
+
+function renderCatalog() {
+  const grid = document.getElementById("catalogGrid");
+  grid.innerHTML = catalog
+    .map((p) => {
+      const sel = selectedSkus.has(p.sku);
+      const under50 = p.price <= 50;
+      return `
+      <div class="prod-card ${sel ? "selected" : ""}" onclick="toggleProduct('${p.sku}')">
+        <div>
+          <div class="prod-head">
+            <span class="prod-emoji">${p.icon}</span>
+            <span class="prod-price">$${p.price.toFixed(2)}</span>
+          </div>
+          <div class="prod-title">${escapeHtml(p.name)}</div>
+          <div class="prod-copy">${escapeHtml(p.desc)}</div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="pill ${under50 ? "pill-green" : "pill-amber"}">
+            ${under50 ? "≤ $50 Auto-Refund" : "> $50 Supervisor Cap"}
+          </span>
+          <span style="font-size:12.5px; font-weight:700; color:${sel ? "#67e8f9" : "var(--muted)"};">
+            ${sel ? "✓ In Cart" : "+ Select"}
+          </span>
+        </div>
+      </div>`;
+    })
+    .join("");
+
+  let total = 0;
+  catalog.forEach((p) => {
+    if (selectedSkus.has(p.sku)) total += p.price;
+  });
+  document.getElementById("cartTotalText").textContent = `$${total.toFixed(2)}`;
+  const badge = document.getElementById("cartCapBadge");
+  if (total <= 50) {
+    badge.className = "pill pill-green";
+    badge.textContent = "≤ $50 Auto-Refund";
+  } else {
+    badge.className = "pill pill-amber";
+    badge.textContent = "> $50 Supervisor Cap";
+  }
+}
+
+window.toggleProduct = function (sku) {
+  if (selectedSkus.has(sku) && selectedSkus.size > 1) selectedSkus.delete(sku);
+  else selectedSkus.add(sku);
+  renderCatalog();
+};
+
+async function submitCheckout(e) {
+  e.preventDefault();
+  const btn = document.getElementById("btnPlaceOrder");
+  btn.disabled = true;
+  btn.textContent = "Processing...";
+
+  const payload = {
+    customer_name: document.getElementById("stName").value.trim(),
+    customer_phone: document.getElementById("stPhone").value.trim(),
+    customer_email: document.getElementById("stEmail").value.trim(),
+    shipping_address: document.getElementById("stAddress").value.trim(),
+    payment_method: document.getElementById("stPayMethod").value,
+    scenario_mode: document.getElementById("stScenario").value,
+    items: Array.from(selectedSkus).map((sku) => ({ sku, qty: 1 })),
+  };
+
+  try {
+    const r = await fetch("/api/store/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      alert(d.detail || "Checkout failed");
+      return;
+    }
+
+    const chatUrl = `/support?mode=chat&phone=${encodeURIComponent(d.customer.phone)}&prompt=${encodeURIComponent(d.suggested_prompt)}`;
+    const voiceUrl = `/support?mode=voice&phone=${encodeURIComponent(d.customer.phone)}&prompt=${encodeURIComponent(d.suggested_prompt)}`;
+
+    const banner = document.getElementById("receiptBanner");
+    banner.classList.remove("hidden");
+    banner.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+          <div style="font-size:17px; font-weight:800; color:#6ee7b7;">
+            🎉 Order Placed: <span class="mono">${d.order_id}</span> ($${d.total_amount.toFixed(2)})
+          </div>
+          <div style="font-size:13.5px; color:var(--text-soft); margin-top:4px;">
+            ${escapeHtml(d.incident_note)}
+          </div>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <a href="${chatUrl}" class="btn btn-sm btn-primary">💬 Chat with Mira About ${d.order_id} →</a>
+          <a href="${voiceUrl}" class="btn btn-sm btn-ghost">🎙️ Voice Call Mira →</a>
+        </div>
+      </div>
+    `;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "💳 Pay & Place Live Order";
+  }
+}
+
+async function loadCustomerOrders() {
+  const phone = document.getElementById("lookupPhone").value.trim() || "9876543210";
+  const r = await fetch(`/api/store/orders?phone=${encodeURIComponent(phone)}`);
+  const d = await r.json();
+  const grid = document.getElementById("myOrdersGrid");
+
+  if (!d.orders || d.orders.length === 0) {
+    grid.innerHTML = `<div class="card" style="color:var(--muted);">No orders found for <strong>${escapeHtml(phone)}</strong>.</div>`;
+    return;
+  }
+
+  grid.innerHTML = d.orders
+    .map((o) => {
+      const items = (o.items || []).map((i) => `${i.qty}x ${i.name}`).join(", ");
+      const prompt = `Can you check order ${o.id} and help me with it?`;
+      const supportUrl = `/support?mode=chat&phone=${encodeURIComponent(phone)}&prompt=${encodeURIComponent(prompt)}`;
+      return `
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span class="mono" style="font-weight:800; font-size:15px; color:#a5b4fc;">${o.id}</span>
+          <span class="pill ${statusPillClass(o.status)}">OMS: ${o.status}</span>
+        </div>
+        <div style="font-weight:700; margin-top:6px;">${escapeHtml(items)} — $${o.total_amount.toFixed(2)}</div>
+        <div class="order-meta-grid">
+          <div><strong>Payment:</strong> <span class="pill ${statusPillClass(o.payment_status)}">${o.payment_status}</span></div>
+          <div><strong>Shipment:</strong> ${o.shipment_status}</div>
+          <div><strong>Courier:</strong> ${o.carrier} (${o.tracking_id})</div>
+          <div><strong>Refund Ref:</strong> ${o.refund_ref || "—"}</div>
+        </div>
+        <div style="font-size:12.5px; color:var(--muted); margin-bottom:14px;">📍 ${escapeHtml(o.shipping_address)}</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding-top:12px; border-top:1px solid var(--border);">
+          <a href="${supportUrl}" class="btn btn-xs btn-primary">🎧 Ask Mira →</a>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-xs btn-ghost" onclick="triggerGlitch('${o.id}', 'payment_glitch')">⚡ Break Sync</button>
+            <button class="btn btn-xs btn-ghost" onclick="triggerGlitch('${o.id}', 'dispatch_now')">🚚 Dispatch</button>
+            <button class="btn btn-xs btn-ghost" onclick="triggerGlitch('${o.id}', 'deliver_today')">📦 Deliver</button>
+          </div>
+        </div>
+      </div>`;
+    })
+    .join("");
+}
+
+window.triggerGlitch = async function (orderId, glitchType) {
+  await fetch(`/api/store/orders/${orderId}/glitch`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ glitch_type: glitchType }),
+  });
+  await loadCustomerOrders();
+};

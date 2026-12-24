@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Support — Talk to Mira AI</title>
+  <link rel="stylesheet" href="/static/shared.css?v=10" />
+  <link rel="stylesheet" href="/static/support.css?v=10" />
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="nav-brand">
+      <div class="nav-logo">M</div>
+      <span>Mira AI</span>
+    </a>
+
+    <nav class="nav-links">
+      <a href="/" class="nav-link">Home</a>
+      <a href="/store" class="nav-link">🛍️ NovaMart Store</a>
+      <a href="/support" class="nav-link active">🎧 Customer Support</a>
+      <a href="/crm" class="nav-link">🏢 Company CRM</a>
+    </nav>
+
+    <div class="nav-right">
+      <div class="engine-badge">
+        <span class="dot-green"></span>
+        <span id="navEngineText">Loading...</span>
+      </div>
+      <button class="btn btn-sm btn-ghost" id="btnOpenSettings">⚙️ LLM Key</button>
+    </div>
+  </header>
+
+  <main class="support-shell">
+    <section class="support-card">
+      <!-- Clean Header -->
+      <div class="support-header">
+        <div class="mira-profile">
+          <div class="mira-avatar">M</div>
+          <div>
+            <div class="mira-name">
+              Mira <span class="pill pill-purple" id="authStatusPill">🔒 Unverified</span>
+            </div>
+            <div class="mira-meta">
+              <span>NovaMart Customer Care</span>
+              <span>&bull;</span>
+              <span class="mono" id="ticketMeta">Ready</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="header-controls">
+          <select id="langSelect" class="input" style="padding:6px 11px; font-size:12.5px; font-weight:600; border-radius:10px;">
+            <option value="auto">🌐 Auto (EN / हिंदी)</option>
+            <option value="en">🇺🇸 English</option>
+            <option value="hi">🇮🇳 हिंदी (Hindi)</option>
+            <option value="hinglish">🇮🇳 Hinglish</option>
+          </select>
+          <div class="mode-switch">
+            <button class="mode-btn active" data-mode="chat" id="btnModeChat">💬 Chat</button>
+            <button class="mode-btn" data-mode="voice" id="btnModeVoice">🎙️ Voice Call</button>
+          </div>
+          <button class="btn btn-sm btn-ghost" id="btnOpenInbox" title="View Confirmation &amp; Receipt Emails">
+            📧 Inbox <span class="inbox-count hidden" id="emailCountBadge">0</span>
+          </button>
+          <button class="btn btn-sm btn-ghost" id="btnNewChat" title="Start a fresh unverified conversation">+ New</button>
+        </div>
+      </div>
+
+      <!-- Live Human Supervisor Takeover Banner -->
+      <div class="takeover-banner hidden" id="takeoverBanner">
+        <span id="takeoverBannerText">👨‍💼 Live Human Supervisor Connected</span>
+        <span class="pill pill-green">Live Agent</span>
+      </div>
+
+      <!-- Simulated Phone SMS OTP Notification (appears only when OTP is sent) -->
+      <div class="sms-banner hidden" id="smsBanner">
+        <div style="font-size:13.5px;">
+          📱 <strong>Simulated SMS</strong> <span id="smsMaskedPhone" style="color:var(--muted);"></span>:
+          Your NovaMart code is <span class="sms-code-pill" id="smsOtpText">------</span>
+        </div>
+        <button class="btn btn-xs btn-primary" id="btnQuickVerifyOtp">Verify Code</button>
+      </div>
+
+      <!-- Transactional Email Receipt Notification Toast -->
+      <div class="email-toast hidden" id="emailToast">
+        <span id="emailToastText">📧 Confirmation email sent</span>
+        <button class="btn btn-xs btn-ghost" id="btnViewToastEmail">Open Email</button>
+      </div>
+
+      <!-- CHAT VIEW -->
+      <div class="chat-area" id="chatArea"></div>
+
+      <!-- VOICE CALL VIEW (Clean Visual Executive Avatar — No Text Clutter) -->
+      <div class="voice-area hidden" id="voiceArea">
+        <div class="avatar-stage idle" id="voiceOrb">
+          <!-- Ambient Halo Rings -->
+          <div class="avatar-halo halo-outer"></div>
+          <div class="avatar-halo halo-inner"></div>
+
+          <!-- Subtle Thinking Orbit Dots (visible only in 'thinking' state) -->
+          <div class="thinking-dots" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+
+          <!-- Quick Interrupted Ripple Badge (visible briefly on barge-in) -->
+          <div class="interrupted-indicator" aria-hidden="true">⏸</div>
+
+          <!-- Professional Vector Executive Avatar ("Mira" — Self-Contained Direct Fills, Zero ClipPath Glitches) -->
+          <div class="avatar-frame">
+            <svg class="mira-svg" width="172" height="172" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mira AI Avatar">
+              <!-- Soft Studio Backdrop Glow -->
+              <rect x="0" y="0" width="220" height="220" fill="#111a2e" />
+              <circle cx="110" cy="92" r="78" fill="#1a2744" />
+
+              <!-- Shoulders & Tailored Indigo Executive Blazer -->
+              <g class="mira-body">
+                <path d="M36 224 C42 174, 73 162, 110 162 C147 162, 178 174, 184 224 Z" fill="#3730a3" />
+                <!-- Crisp White Inner Collar -->
+                <path d="M91 163 L110 198 L129 163 Z" fill="#f8fafc" />
+                <!-- Tailored Blazer Lapels -->
+                <path d="M83 164 L104 203 L91 224 L70 173 Z" fill="#28246e" />
+                <path d="M137 164 L116 203 L129 224 L150 173 Z" fill="#28246e" />
+                <!-- Neck & Soft Chin Shadow -->
+                <rect x="97" y="138" width="26" height="32" rx="12" fill="#e4b193" />
+                <ellipse cx="110" cy="146" rx="13" ry="6" fill="#c78f71" opacity="0.45" />
+              </g>
+
+              <!-- Animated Head Group (tilts when thinking, nods gently when listening/speaking) -->
+              <g class="mira-head" id="miraHeadGroup">
+                <!-- Back Hair Volume -->
+                <path d="M56 96 C52 50, 79 32, 110 32 C141 32, 168 50, 164 96 C166 128, 157 154, 145 162 L75 162 C63 154, 54 128, 56 96 Z" fill="#1b1e30" />
+
+                <!-- Headset Band Over Crown -->
+                <path d="M57 102 C57 57, 81 38, 110 38 C139 38, 163 57, 163 102" fill="none" stroke="#475569" stroke-width="5.5" stroke-linecap="round" />
+
+                <!-- Ears & Subtle Stud -->
+                <ellipse cx="66" cy="106" rx="6" ry="10" fill="#e4b193" />
+                <ellipse cx="154" cy="106" rx="6" ry="10" fill="#e4b193" />
+                <circle cx="66" cy="114" r="2.2" fill="#e2e8f0" />
+
+                <!-- Face Contour -->
+                <path d="M68 92 C68 61, 86 48, 110 48 C134 48, 152 61, 152 92 C152 124, 134 148, 110 148 C86 148, 68 124, 68 92 Z" fill="#f1c7ad" />
+
+                <!-- Subtle Warm Cheek Blush -->
+                <ellipse cx="84" cy="114" rx="9" ry="5.5" fill="#e87979" opacity="0.18" />
+                <ellipse cx="136" cy="114" rx="9" ry="5.5" fill="#e87979" opacity="0.18" />
+
+                <!-- Sleek Side-Swept Hair Bangs -->
+                <path d="M66 95 C67 61, 88 46, 117 48 C137 49, 152 63, 153 92 C146 73, 131 63, 111 62 C89 61, 74 74, 66 95 Z" fill="#23273d" />
+
+                <!-- Expressive Eyebrows -->
+                <g class="mira-brows">
+                  <path class="brow-left" d="M82 85 Q92 80 101 84" fill="none" stroke="#23273d" stroke-width="3" stroke-linecap="round" />
+                  <path class="brow-right" d="M119 84 Q128 80 138 85" fill="none" stroke="#23273d" stroke-width="3" stroke-linecap="round" />
+                </g>
+
+                <!-- Eyes + Moving Gaze Pupils + Blinking Eyelids -->
+                <g class="mira-eyes">
+                  <ellipse cx="91" cy="97" rx="8.8" ry="6.4" fill="#ffffff" />
+                  <ellipse cx="129" cy="97" rx="8.8" ry="6.4" fill="#ffffff" />
+
+                  <g class="mira-pupils" id="miraPupils">
+                    <circle cx="91" cy="97" r="4.5" fill="#334155" />
+                    <circle cx="91" cy="97" r="2.4" fill="#0f172a" />
+                    <circle cx="92.6" cy="95.4" r="1.3" fill="#ffffff" />
+
+                    <circle cx="129" cy="97" r="4.5" fill="#334155" />
+                    <circle cx="129" cy="97" r="2.4" fill="#0f172a" />
+                    <circle cx="130.6" cy="95.4" r="1.3" fill="#ffffff" />
+                  </g>
+
+                  <path d="M82 95 Q91 89.5 100 95" fill="none" stroke="#1e2030" stroke-width="2.2" stroke-linecap="round" />
+                  <path d="M120 95 Q129 89.5 138 95" fill="none" stroke="#1e2030" stroke-width="2.2" stroke-linecap="round" />
+
+                  <!-- Natural Blink Eyelids -->
+                  <ellipse class="eyelid" cx="91" cy="97" rx="9.5" ry="7" fill="#f1c7ad" />
+                  <ellipse class="eyelid" cx="129" cy="97" rx="9.5" ry="7" fill="#f1c7ad" />
+                </g>
+
+                <!-- Nose -->
+                <path d="M110 99 L108 112 Q110 114.5 113 113" fill="none" stroke="#c58c6d" stroke-width="2.1" stroke-linecap="round" />
+
+                <!-- Mouth Rig: Calm Smile vs Interrupted Pause vs Real-Time Lip-Sync -->
+                <g class="mira-mouth-group">
+                  <path id="mouthSmile" d="M99 125 Q110 131.5 121 125" fill="none" stroke="#b45353" stroke-width="2.9" stroke-linecap="round" />
+                  <ellipse id="mouthOpen" class="hidden" cx="110" cy="126.5" rx="8.5" ry="3.2" fill="#7f2935" stroke="#b45353" stroke-width="1.8" />
+                  <path id="mouthTeeth" class="hidden" d="M104 124.2 Q110 125.2 116 124.2" fill="none" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round" />
+                </g>
+
+                <!-- Executive Wireless Headset Earcup & Boom Mic -->
+                <g class="mira-headset">
+                  <rect x="150" y="95" width="9" height="22" rx="4.5" fill="#334155" stroke="#64748b" stroke-width="1.2" />
+                  <path d="M154 113 Q148 131 127 134" fill="none" stroke="#475569" stroke-width="3" stroke-linecap="round" />
+                  <rect x="120" y="131" width="9" height="5.5" rx="2.7" fill="#1e293b" />
+                  <circle id="headsetLed" cx="123" cy="133.8" r="2" fill="#6366f1" />
+                </g>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Live Minimal Audio Wave Equalizer (reacts to your voice / Mira's voice) -->
+        <div class="voice-eq" id="voiceEqBars" aria-hidden="true">
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+        </div>
+        <div class="hidden"><div id="micMeterFill"></div></div>
+
+        <!-- Clean Minimal State Badge (No Wall of Text) -->
+        <div class="avatar-state-pill" id="voiceStateTitle">Ready</div>
+
+        <!-- Optional Subtle Live Captions (Hidden by Default — Toggle with CC button) -->
+        <div class="voice-transcript hidden" id="voiceTranscript"></div>
+
+        <!-- Minimal Call Controls -->
+        <div style="display:flex; gap:10px; align-items:center; margin-top:14px;">
+          <button class="btn-call" id="btnCallToggle">
+            <span>📞</span>
+            <span id="callBtnText">Start Call</span>
+          </button>
+          <button class="btn btn-sm btn-ghost hidden" id="btnSendSpeechNow" title="Interrupt Mira">🔇</button>
+          <button class="btn btn-sm btn-ghost" id="btnToggleCaptions" title="Toggle Live Subtitles (CC)">CC</button>
+          <button class="btn btn-sm btn-danger-soft hidden" id="btnHangup" title="End Voice Call">📵 End</button>
+        </div>
+      </div>
+
+      <!-- Clean Bottom Composer -->
+      <div class="composer-wrap">
+        <div class="composer-top">
+          <button type="button" class="btn btn-xs btn-ghost" id="btnToggleDemos">✨ Quick Demo Prompts ▾</button>
+          <a href="/crm" target="_blank" style="font-size:12px; color:var(--muted);">Open Company CRM in new tab ↗</a>
+        </div>
+
+        <!-- Collapsible Quick Demo Drawer (collapsed by default so page stays super clean!) -->
+        <div class="demo-drawer hidden" id="demoDrawer">
+          <button class="demo-chip" data-prompt="My Nova AirBuds left earbud is not pairing on Bluetooth, how do I reset it?">🎧 AirBuds Troubleshooting (No OTP)</button>
+          <button class="demo-chip" data-prompt="What is NovaMart's return and refund policy?">📜 Return &amp; Refund Policy</button>
+          <button class="demo-chip" data-prompt="My phone number is 9876543210">🔑 Verify (9876543210)</button>
+          <button class="demo-chip" data-prompt="मेरा फोन नंबर ९८७६५४३२१० है">🇮🇳 हिंदी: फोन वेरीफाई (९८७६५४३२१०)</button>
+          <button class="demo-chip" data-prompt="ORD-1001 का पैसा कट गया पर ऑर्डर पेंडिंग दिखा रहा है">🇮🇳 हिंदी: ORD-1001 पेमेंट सिंक</button>
+          <button class="demo-chip" data-prompt="ORD-1004 kharab aur toota hua aaya hai, mera refund kardo">🇮🇳 Hinglish: ORD-1004 Refund</button>
+          <button class="demo-chip" data-prompt="Money was deducted for ORD-1001 via UPI, why is it still pending?">💳 ORD-1001 Payment Sync</button>
+          <button class="demo-chip" data-prompt="Please update delivery address for ORD-1002 to 88 Koramangala 4th Block, Bengaluru 560034">📍 ORD-1002 Address Edit</button>
+          <button class="demo-chip" data-prompt="Change delivery address for ORD-1003 to 19 Whitefield Main Road, Bengaluru 560066">🚚 ORD-1003 In-Transit Lock</button>
+          <button class="demo-chip" data-prompt="ORD-1004 arrived with cracked glass, please issue a refund">✅ ORD-1004 $28 Auto-Refund</button>
+          <button class="demo-chip" data-prompt="The monitor in ORD-1005 arrived damaged, I need a full $240 refund">🛡️ ORD-1005 $240 Limit Escalation</button>
+          <button class="demo-chip" data-prompt="I want a refund for ORD-1006">📅 ORD-1006 20-Day Window</button>
+        </div>
+
+        <form class="composer-row" id="supportForm">
+          <input
+            type="text"
+            id="supportInput"
+            class="input"
+            placeholder="Type a message to Mira..."
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-primary" id="btnSendMsg">Send</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- Customer Email Receipts Inbox Modal -->
+  <div class="modal-backdrop hidden" id="inboxModal">
+    <div class="modal-card" style="width:580px; max-height:84vh; display:flex; flex-direction:column;">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:12px; border-bottom:1px solid var(--border);">
+        <div>
+          <h3 style="font-size:17px;">📧 Customer Confirmation &amp; Receipt Emails</h3>
+          <p style="font-size:12px; color:var(--muted);">Automated NovaMart transactional receipts triggered by Mira AI &amp; Supervisors</p>
+        </div>
+        <button class="btn btn-xs btn-ghost" id="btnCloseInbox">✕</button>
+      </div>
+      <div id="inboxEmailsList" style="flex:1; overflow-y:auto; padding:14px 2px; display:flex; flex-direction:column; gap:12px;"></div>
+    </div>
+  </div>
+
+  <!-- LLM Key Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal-card">
+      <h3 style="margin-bottom:8px;">Configure Mira's AI Engine</h3>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:16px;">
+        Switch between the built-in zero-key engine or paste a Gemini / OpenAI API key.
+      </p>
+      <div class="form-group">
+        <label>Provider</label>
+        <select id="providerSelect" class="input">
+          <option value="gemini">Google Gemini (gemini-3-flash-preview • Fast)</option>
+          <option value="openai">OpenAI (gpt-4o-mini)</option>
+          <option value="local">Built-in Smart Deterministic Engine</option>
+        </select>
+      </div>
+      <div class="form-group" id="apiKeyGroup">
+        <label>API Key</label>
+        <input type="password" id="apiKeyInput" class="input" placeholder="Paste API key..." />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
+        <button class="btn btn-ghost" id="btnCloseSettings">Cancel</button>
+        <button class="btn btn-primary" id="btnSaveSettings">Save Engine</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/shared.js?v=13"></script>
+  <script src="/static/support.js?v=13"></script>
+</body>
+</html>

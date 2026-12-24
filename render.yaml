@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: mira-ai-novamart-api
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ACTIVE_LLM_PROVIDER
+        value: auto
+      - key: GEMINI_MODEL
+        value: gemini-3-flash-preview
+      - key: AUTO_REFUND_MAX_LIMIT
+        value: "50.0"
+      - key: RETURN_WINDOW_DAYS
+        value: "7"
