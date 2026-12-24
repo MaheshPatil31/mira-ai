@@ -151,6 +151,30 @@ def create_session(req: NewSessionRequest):
     }
 
 
+def _ensure_active_session(session_id: str) -> None:
+    conn = get_connection()
+    row = conn.execute("SELECT status FROM sessions WHERE session_id = ?", (session_id,)).fetchone()
+    conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if row["status"] != "ACTIVE":
+        raise HTTPException(status_code=410, detail="Session has ended")
+
+
+@app.post("/api/session/{session_id}/close")
+def close_session(session_id: str):
+    """Mark a browser session closed when its support page is unloaded."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        "UPDATE sessions SET status = 'CLOSED', closed_at = ? WHERE session_id = ? AND status = 'ACTIVE'",
+        (utc_now_iso(), session_id),
+    )
+    conn.commit()
+    conn.close()
+    return {"ok": True}
+
+
 @app.get("/api/session/{session_id}")
 def get_session_state(session_id: str):
     conn = get_connection()
@@ -159,6 +183,9 @@ def get_session_state(session_id: str):
     if not session:
         conn.close()
         raise HTTPException(status_code=404, detail="Session not found")
+    if session.get("status", "ACTIVE") != "ACTIVE":
+        conn.close()
+        raise HTTPException(status_code=410, detail="Session has ended")
 
     verified_customer = None
     if session.get("verified_customer_id"):
@@ -200,6 +227,7 @@ def get_session_state(session_id: str):
 async def chat_turn(req: ChatTurnRequest):
     if not req.message.strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty.")
+    _ensure_active_session(req.session_id)
     return await run_mira_turn(
         session_id=req.session_id,
         user_message=req.message.strip(),
@@ -212,6 +240,7 @@ async def chat_turn(req: ChatTurnRequest):
 async def chat_turn_stream(req: ChatTurnRequest):
     if not req.message.strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty.")
+    _ensure_active_session(req.session_id)
     return StreamingResponse(
         stream_mira_turn(
             session_id=req.session_id,
@@ -281,6 +310,7 @@ async def voice_stream_talk(
     """
     Ultra-low-latency streaming voice endpoint with background-noise & gibberish protection.
     """
+    _ensure_active_session(session_id)
     wav_bytes = await audio.read()
     sig = analyze_wav_signal(wav_bytes)
     transcript = await transcribe_wav_bytes(wav_bytes, lang=lang) if sig.get("valid_speech_like", True) else ""
@@ -330,6 +360,7 @@ async def voice_talk(
     interrupted_reply: str = Form(""),
     audio: UploadFile = File(...),
 ):
+    _ensure_active_session(session_id)
     wav_bytes = await audio.read()
     sig = analyze_wav_signal(wav_bytes)
     transcript = await transcribe_wav_bytes(wav_bytes, lang=lang) if sig.get("valid_speech_like", True) else ""

@@ -69,6 +69,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   setInterval(pollSessionForSupervisorUpdates, 2500);
 });
 
+function closeCurrentSessionOnUnload() {
+  if (!currentSessionId || !navigator.sendBeacon) return;
+  const payload = new Blob([JSON.stringify({})], { type: "application/json" });
+  navigator.sendBeacon(`/api/session/${encodeURIComponent(currentSessionId)}/close`, payload);
+}
+
+window.addEventListener("pagehide", closeCurrentSessionOnUnload);
+
 function getSelectedLang() {
   return document.getElementById("langSelect")?.value || "auto";
 }
@@ -77,6 +85,10 @@ function bindSupportEvents() {
   document.getElementById("btnModeChat").addEventListener("click", () => setSupportMode("chat"));
   document.getElementById("btnModeVoice").addEventListener("click", () => setSupportMode("voice"));
   document.getElementById("btnNewChat").addEventListener("click", () => createFreshSession(true));
+  document.getElementById("btnContinueNewSession").addEventListener("click", async () => {
+    document.getElementById("sessionEndedModal").classList.add("hidden");
+    await createFreshSession(true);
+  });
 
   document.getElementById("btnToggleDemos").addEventListener("click", () => {
     document.getElementById("demoDrawer").classList.toggle("hidden");
@@ -138,7 +150,7 @@ function setSupportMode(mode) {
 }
 
 async function initOrRestoreSession() {
-  const savedId = localStorage.getItem(STORAGE_SESSION_KEY);
+  const savedId = sessionStorage.getItem(STORAGE_SESSION_KEY);
   if (savedId) {
     try {
       const r = await fetch(`/api/session/${encodeURIComponent(savedId)}`);
@@ -165,14 +177,22 @@ async function initOrRestoreSession() {
           return;
         }
       }
+      if (r.status === 410) {
+        showSessionEndedPrompt();
+        return;
+      }
     } catch (_) {}
   }
   await createFreshSession(false);
 }
 
+function showSessionEndedPrompt() {
+  document.getElementById("sessionEndedModal").classList.remove("hidden");
+}
+
 async function createFreshSession(clearStorage = true) {
   endVoiceCall();
-  if (clearStorage) localStorage.removeItem(STORAGE_SESSION_KEY);
+  if (clearStorage) sessionStorage.removeItem(STORAGE_SESSION_KEY);
   const r = await fetch("/api/session/new", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -189,7 +209,7 @@ async function createFreshSession(clearStorage = true) {
   lastClearReplyFullySpoken = true;
   utteranceInterruptedMira = false;
   interruptedReplySnapshot = "";
-  localStorage.setItem(STORAGE_SESSION_KEY, currentSessionId);
+  sessionStorage.setItem(STORAGE_SESSION_KEY, currentSessionId);
 
   document.getElementById("smsBanner").classList.add("hidden");
   document.getElementById("emailToast").classList.add("hidden");

@@ -230,8 +230,13 @@ CREATE TABLE IF NOT EXISTS sessions (
     human_takeover INTEGER NOT NULL DEFAULT 0,
     supervisor_name TEXT,
     messages_json TEXT NOT NULL DEFAULT '[]',
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'ACTIVE',
+    closed_at TEXT
 );
+
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'ACTIVE';
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS closed_at TEXT;
 
 CREATE TABLE IF NOT EXISTS kb_articles (
     id TEXT PRIMARY KEY,
@@ -390,7 +395,9 @@ def init_db() -> None:
             human_takeover INTEGER NOT NULL DEFAULT 0,
             supervisor_name TEXT,
             messages_json TEXT NOT NULL DEFAULT '[]',
-            created_at TEXT NOT NULL
+            created_at TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'ACTIVE',
+            closed_at TEXT
         );
 
         CREATE TABLE IF NOT EXISTS kb_articles (
@@ -423,6 +430,10 @@ def init_db() -> None:
         cur.execute("ALTER TABLE sessions ADD COLUMN human_takeover INTEGER NOT NULL DEFAULT 0;")
     if "supervisor_name" not in existing_cols:
         cur.execute("ALTER TABLE sessions ADD COLUMN supervisor_name TEXT;")
+    if "status" not in existing_cols:
+        cur.execute("ALTER TABLE sessions ADD COLUMN status TEXT NOT NULL DEFAULT 'ACTIVE';")
+    if "closed_at" not in existing_cols:
+        cur.execute("ALTER TABLE sessions ADD COLUMN closed_at TEXT;")
 
     conn.commit()
     conn.close()
