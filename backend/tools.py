@@ -995,7 +995,7 @@ def search_knowledge_base(session_id: str, query: str) -> Dict[str, Any]:
     session = cur.execute("SELECT ticket_id FROM sessions WHERE session_id = ?", (session_id,)).fetchone()
     ticket_id = session["ticket_id"] if session else None
 
-    matches = search_kb(query, top_k=2)
+    matches = search_kb(query, top_k=3)
     res = {
         "ok": True,
         "query": query,
@@ -1005,6 +1005,7 @@ def search_knowledge_base(session_id: str, query: str) -> Dict[str, Any]:
                 "category": m["category"],
                 "title": m["title"],
                 "content": m["content"],
+                "similarity": m["similarity"],
             }
             for m in matches
         ],

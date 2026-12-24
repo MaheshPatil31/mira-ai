@@ -1,8 +1,19 @@
+import math
+import os
 import re
 from datetime import datetime, timezone
-from typing import Any, Dict, List
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
-from backend.database import get_connection, rows_to_dicts
+import httpx
+from dotenv import dotenv_values
+
+from backend.database import BASE_DIR, get_connection, is_postgres, rows_to_dicts
+
+EMBEDDING_DIMENSIONS = 768
+DEFAULT_GEMINI_EMBEDDING_MODEL = "gemini-embedding-001"
+DEFAULT_OPENAI_EMBEDDING_MODEL = "text-embedding-3-small"
+ENV_PATH = BASE_DIR / ".env"
 
 DEFAULT_KB_ARTICLES: List[Dict[str, str]] = [
     {
@@ -78,6 +89,231 @@ DEFAULT_KB_ARTICLES: List[Dict[str, str]] = [
 ]
 
 
+def _get_cfg_value(key: str, default: str = "") -> str:
+    """Resolve configuration from OS environment first, falling back to .env file."""
+    if key in os.environ:
+        return (os.environ.get(key) or "").strip().strip("\"'")
+    if ENV_PATH.exists():
+        vals = dotenv_values(ENV_PATH)
+        if key in vals and vals[key] is not None:
+            return str(vals[key]).strip().strip("\"'")
+    return default
+
+
+def resolve_embedding_config() -> Optional[Tuple[str, str, str]]:
+    """
+    Resolve active embedding (provider, api_key, model) for Knowledge Base semantic search.
+    Returns None in local deterministic CI mode or when no embedding API key is configured.
+    """
+    if os.getenv("MIRA_TEST_FORCE_LOCAL") == "1" and os.getenv("MIRA_TEST_ALLOW_EMBEDDINGS") != "1":
+        return None
+
+    provider = _get_cfg_value("EMBEDDING_PROVIDER", "auto").lower()
+    explicit_key = _get_cfg_value("EMBEDDING_API_KEY", "")
+    gemini_key = _get_cfg_value("GEMINI_API_KEY", "")
+    openai_key = _get_cfg_value("OPENAI_API_KEY", "")
+
+    gemini_model = _get_cfg_value("GEMINI_EMBEDDING_MODEL", DEFAULT_GEMINI_EMBEDDING_MODEL) or DEFAULT_GEMINI_EMBEDDING_MODEL
+    openai_model = _get_cfg_value("OPENAI_EMBEDDING_MODEL", DEFAULT_OPENAI_EMBEDDING_MODEL) or DEFAULT_OPENAI_EMBEDDING_MODEL
+
+    if provider == "none" or provider == "disabled":
+        return None
+
+    if provider == "gemini":
+        k = explicit_key or gemini_key
+        return ("gemini", k, gemini_model) if k else None
+
+    if provider == "openai":
+        k = explicit_key or openai_key
+        return ("openai", k, openai_model) if k else None
+
+    # Auto-detect from explicit EMBEDDING_API_KEY, then GEMINI_API_KEY, then OPENAI_API_KEY
+    if explicit_key:
+        if explicit_key.startswith(("AIza", "AQ.")):
+            return ("gemini", explicit_key, gemini_model)
+        return ("openai", explicit_key, openai_model)
+    if gemini_key:
+        return ("gemini", gemini_key, gemini_model)
+    if openai_key:
+        return ("openai", openai_key, openai_model)
+    return None
+
+
+def _normalize_l2(values: List[float]) -> List[float]:
+    norm = math.sqrt(sum(float(v) * float(v) for v in values))
+    if norm <= 1e-12:
+        return [float(v) for v in values]
+    return [float(v) / norm for v in values]
+
+
+def format_pgvector(values: List[float]) -> str:
+    try:
+        from pgvector import Vector
+
+        vals = Vector(values).to_list()
+    except Exception:
+        vals = [float(v) for v in values]
+    return "[" + ",".join(f"{float(v):.6f}" for v in vals) + "]"
+
+
+def _request_embedding_vector(
+    provider: str,
+    api_key: str,
+    model: str,
+    text: str,
+    task_type: str = "RETRIEVAL_QUERY",
+    title: Optional[str] = None,
+) -> List[float]:
+    """Perform the synchronous HTTP request to Gemini or OpenAI embeddings endpoint."""
+    if provider == "gemini":
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:embedContent?key={api_key}"
+        payload: Dict[str, Any] = {
+            "content": {"parts": [{"text": text}]},
+            "taskType": task_type,
+            "outputDimensionality": EMBEDDING_DIMENSIONS,
+        }
+        if title and task_type == "RETRIEVAL_DOCUMENT":
+            payload["title"] = title
+        resp = httpx.post(url, json=payload, timeout=10.0)
+        resp.raise_for_status()
+        values = (resp.json().get("embedding") or {}).get("values") or []
+    elif provider == "openai":
+        url = "https://api.openai.com/v1/embeddings"
+        headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+        payload = {
+            "model": model,
+            "input": text,
+            "dimensions": EMBEDDING_DIMENSIONS,
+        }
+        resp = httpx.post(url, headers=headers, json=payload, timeout=10.0)
+        resp.raise_for_status()
+        data = resp.json().get("data") or []
+        values = data[0].get("embedding") if data else []
+    else:
+        raise ValueError(f"Unsupported embedding provider: {provider}")
+
+    if not isinstance(values, list) or len(values) != EMBEDDING_DIMENSIONS:
+        raise ValueError(f"Expected {EMBEDDING_DIMENSIONS}-dim embedding, got {len(values) if isinstance(values, list) else type(values)}")
+
+    return _normalize_l2(values)
+
+
+def generate_kb_embedding(
+    text: str,
+    *,
+    task_type: str = "RETRIEVAL_QUERY",
+    title: Optional[str] = None,
+) -> Optional[Tuple[List[float], str]]:
+    """
+    Generate a normalized 768-dim vector embedding for KB indexing or KB search.
+    Returns None cleanly if keys are missing or if the embedding API fails.
+    """
+    clean = (text or "").strip()
+    if not clean:
+        return None
+    cfg = resolve_embedding_config()
+    if not cfg:
+        return None
+    provider, api_key, model = cfg
+    try:
+        vec = _request_embedding_vector(provider, api_key, model, clean, task_type=task_type, title=title)
+        return vec, f"{provider}:{model}"
+    except Exception:
+        return None
+
+
+def chunk_kb_article(content: str, max_chars: int = 750) -> List[str]:
+    """Split a KB article's content into clean paragraph/line chunks for pgvector indexing."""
+    clean = (content or "").strip()
+    if not clean:
+        return []
+    if len(clean) <= max_chars:
+        return [clean]
+
+    lines = [ln.strip() for ln in clean.splitlines() if ln.strip()]
+    chunks: List[str] = []
+    buf = ""
+    for ln in lines:
+        if not buf:
+            buf = ln
+        elif len(buf) + 1 + len(ln) <= max_chars:
+            buf = f"{buf}\n{ln}"
+        else:
+            chunks.append(buf)
+            buf = ln
+    if buf:
+        chunks.append(buf)
+    return chunks or [clean[:max_chars]]
+
+
+def index_kb_article_chunks(article: Dict[str, Any]) -> int:
+    """
+    Chunk and upsert pgvector embeddings for a single KB article into public.kb_chunks.
+    No-op on SQLite or when embedding keys are unavailable. Returns number of chunks indexed.
+    """
+    if not is_postgres():
+        return 0
+
+    chunks = chunk_kb_article(article.get("content", ""))
+    if not chunks:
+        return 0
+
+    prepared: List[Tuple[int, str, str, str]] = []
+    for idx, chunk_text in enumerate(chunks):
+        embed_input = (
+            f"Category: {article.get('category', '')}\n"
+            f"Title: {article.get('title', '')}\n"
+            f"Keywords: {article.get('keywords', '')}\n\n"
+            f"{chunk_text}"
+        )
+        emb = generate_kb_embedding(
+            embed_input,
+            task_type="RETRIEVAL_DOCUMENT",
+            title=article.get("title"),
+        )
+        if emb is None:
+            return 0
+        vec, model_tag = emb
+        prepared.append((idx, chunk_text, format_pgvector(vec), model_tag))
+
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        for idx, chunk_text, vec_literal, model_tag in prepared:
+            cur.execute(
+                """
+                INSERT INTO kb_chunks (article_id, chunk_index, category, title, chunk_text, embedding, embedding_model, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?::extensions.vector, ?, ?)
+                ON CONFLICT (article_id, chunk_index) DO UPDATE SET
+                    category = EXCLUDED.category,
+                    title = EXCLUDED.title,
+                    chunk_text = EXCLUDED.chunk_text,
+                    embedding = EXCLUDED.embedding,
+                    embedding_model = EXCLUDED.embedding_model,
+                    updated_at = EXCLUDED.updated_at
+                """,
+                (
+                    article["id"],
+                    idx,
+                    article["category"],
+                    article["title"],
+                    chunk_text,
+                    vec_literal,
+                    model_tag,
+                    now,
+                ),
+            )
+        cur.execute(
+            "DELETE FROM kb_chunks WHERE article_id = ? AND chunk_index >= ?",
+            (article["id"], len(prepared)),
+        )
+        conn.commit()
+        return len(prepared)
+    finally:
+        conn.close()
+
+
 def ensure_kb_seeded() -> None:
     conn = get_connection()
     cur = conn.cursor()
@@ -110,24 +346,54 @@ def add_kb_article(category: str, title: str, keywords: str, content: str) -> Di
     cur = conn.cursor()
     count = cur.execute("SELECT COUNT(*) FROM kb_articles").fetchone()[0]
     art_id = f"KB-{101 + count}"
+    while cur.execute("SELECT 1 FROM kb_articles WHERE id = ?", (art_id,)).fetchone():
+        count += 1
+        art_id = f"KB-{101 + count}"
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    clean_art = {
+        "id": art_id,
+        "category": category.strip(),
+        "title": title.strip(),
+        "keywords": keywords.strip().lower(),
+        "content": content.strip(),
+        "updated_at": now,
+    }
     cur.execute(
         """
         INSERT INTO kb_articles (id, category, title, keywords, content, updated_at)
         VALUES (?, ?, ?, ?, ?, ?)
         """,
-        (art_id, category.strip(), title.strip(), keywords.strip().lower(), content.strip(), now),
+        (
+            clean_art["id"],
+            clean_art["category"],
+            clean_art["title"],
+            clean_art["keywords"],
+            clean_art["content"],
+            now,
+        ),
     )
     conn.commit()
     conn.close()
-    return {"id": art_id, "category": category, "title": title, "keywords": keywords, "content": content, "updated_at": now}
+
+    # Best-effort automatic pgvector embedding indexing on Postgres (never blocks article creation on failure)
+    try:
+        index_kb_article_chunks(clean_art)
+    except Exception:
+        pass
+
+    return clean_art
 
 
-def search_kb(query: str, top_k: int = 2) -> List[Dict[str, Any]]:
+def search_kb_keyword(query: str, top_k: int = 3) -> List[Dict[str, Any]]:
+    """Deterministic keyword fallback search for SQLite, CI, missing keys, or embedding errors."""
     ensure_kb_seeded()
-    tokens = [t for t in re.findall(r"[a-z0-9]+", query.lower()) if len(t) >= 2 and t not in {"the", "and", "for", "how", "what", "why", "can", "you", "my", "is", "not", "with"}]
+    tokens = [
+        t
+        for t in re.findall(r"[a-z0-9\u0900-\u097F]+", (query or "").lower())
+        if len(t) >= 2 and t not in {"the", "and", "for", "how", "what", "why", "can", "you", "my", "is", "not", "with"}
+    ]
     articles = list_kb_articles()
-    scored = []
+    scored: List[Tuple[int, Dict[str, Any]]] = []
     for art in articles:
         hay_title = art["title"].lower()
         hay_kw = art["keywords"].lower()
@@ -144,4 +410,74 @@ def search_kb(query: str, top_k: int = 2) -> List[Dict[str, Any]]:
             scored.append((score, art))
 
     scored.sort(key=lambda x: x[0], reverse=True)
-    return [item[1] for item in scored[:top_k]]
+    results: List[Dict[str, Any]] = []
+    for score, art in scored[:top_k]:
+        results.append(
+            {
+                "id": art["id"],
+                "category": art["category"],
+                "title": art["title"],
+                "content": art["content"],
+                "similarity": round(score / (score + 4.0), 4),
+            }
+        )
+    return results
+
+
+def _vector_search_pg(vec_literal: str, top_k: int = 3) -> List[Dict[str, Any]]:
+    """Query Supabase Postgres kb_chunks using pgvector cosine distance (<=>)."""
+    conn = get_connection()
+    try:
+        rows = rows_to_dicts(
+            conn.execute(
+                """
+                SELECT id, category, title, content, similarity
+                FROM (
+                    SELECT DISTINCT ON (article_id)
+                           article_id AS id,
+                           category,
+                           title,
+                           chunk_text AS content,
+                           (1.0 - (embedding <=> ?::extensions.vector)) AS similarity,
+                           (embedding <=> ?::extensions.vector) AS dist
+                    FROM kb_chunks
+                    ORDER BY article_id, (embedding <=> ?::extensions.vector) ASC
+                ) best_chunks
+                ORDER BY dist ASC
+                LIMIT ?
+                """,
+                (vec_literal, vec_literal, vec_literal, top_k),
+            ).fetchall()
+        )
+        return [
+            {
+                "id": r["id"],
+                "category": r["category"],
+                "title": r["title"],
+                "content": r["content"],
+                "similarity": round(max(0.0, min(1.0, float(r["similarity"]))), 4),
+            }
+            for r in rows
+        ]
+    finally:
+        conn.close()
+
+
+def search_kb(query: str, top_k: int = 3) -> List[Dict[str, Any]]:
+    """
+    Semantic KB search via Supabase Postgres + pgvector (Top 3 matches with similarity score),
+    falling back automatically to keyword search for SQLite, CI, missing keys, empty index, or API failure.
+    """
+    ensure_kb_seeded()
+    if is_postgres():
+        emb = generate_kb_embedding(query, task_type="RETRIEVAL_QUERY")
+        if emb is not None:
+            vec, _ = emb
+            try:
+                matches = _vector_search_pg(format_pgvector(vec), top_k=top_k)
+                if matches:
+                    return matches
+            except Exception:
+                pass
+
+    return search_kb_keyword(query, top_k=top_k)

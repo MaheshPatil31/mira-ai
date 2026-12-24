@@ -152,6 +152,8 @@ def get_connection():
 
 
 POSTGRES_SCHEMA_SQL = """
+CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions;
+
 CREATE TABLE IF NOT EXISTS customers (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -247,6 +249,19 @@ CREATE TABLE IF NOT EXISTS kb_articles (
     updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS kb_chunks (
+    id BIGSERIAL PRIMARY KEY,
+    article_id TEXT NOT NULL REFERENCES kb_articles(id) ON DELETE CASCADE,
+    chunk_index INTEGER NOT NULL DEFAULT 0,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    chunk_text TEXT NOT NULL,
+    embedding extensions.vector(768) NOT NULL,
+    embedding_model TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (article_id, chunk_index)
+);
+
 CREATE TABLE IF NOT EXISTS customer_emails (
     id BIGSERIAL PRIMARY KEY,
     session_id TEXT,
@@ -269,6 +284,8 @@ CREATE INDEX IF NOT EXISTS idx_tickets_updated_at ON tickets(updated_at);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_session_id ON audit_logs(session_id);
 CREATE INDEX IF NOT EXISTS idx_customer_emails_session_id ON customer_emails(session_id);
 CREATE INDEX IF NOT EXISTS idx_customer_emails_customer_id ON customer_emails(customer_id);
+CREATE INDEX IF NOT EXISTS idx_kb_chunks_article_id ON kb_chunks(article_id);
+CREATE INDEX IF NOT EXISTS idx_kb_chunks_embedding_hnsw ON kb_chunks USING hnsw (embedding extensions.vector_cosine_ops);
 
 ALTER TABLE customers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
@@ -278,9 +295,10 @@ ALTER TABLE tickets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE kb_articles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE kb_chunks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE customer_emails ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON customers, orders, payments, shipments, tickets, audit_logs, sessions, kb_articles, customer_emails FROM anon, authenticated;
+REVOKE ALL ON customers, orders, payments, shipments, tickets, audit_logs, sessions, kb_articles, kb_chunks, customer_emails FROM anon, authenticated;
 
 DROP POLICY IF EXISTS "service_role_all_customers" ON customers;
 CREATE POLICY "service_role_all_customers" ON customers FOR ALL TO service_role USING (true) WITH CHECK (true);
@@ -298,6 +316,8 @@ DROP POLICY IF EXISTS "service_role_all_sessions" ON sessions;
 CREATE POLICY "service_role_all_sessions" ON sessions FOR ALL TO service_role USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS "service_role_all_kb_articles" ON kb_articles;
 CREATE POLICY "service_role_all_kb_articles" ON kb_articles FOR ALL TO service_role USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "service_role_all_kb_chunks" ON kb_chunks;
+CREATE POLICY "service_role_all_kb_chunks" ON kb_chunks FOR ALL TO service_role USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS "service_role_all_customer_emails" ON customer_emails;
 CREATE POLICY "service_role_all_customer_emails" ON customer_emails FOR ALL TO service_role USING (true) WITH CHECK (true);
 """

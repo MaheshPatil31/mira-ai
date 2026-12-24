@@ -399,7 +399,13 @@ async def run_all_verifications() -> None:
 
         # Reset back to clean state for user showcase
         await client.post("/api/admin/reset")
-        print("ALL 6 HERO SCENARIOS + SECURITY GUARDRAILS + SUPERVISOR OVERRIDE VERIFIED SUCCESSFULLY!")
+
+        # Phase 6 Knowledge Base pgvector Semantic Search, Reindex & Fallback Tests
+        from tests.test_kb_vector import run_kb_vector_tests
+        run_kb_vector_tests()
+        await client.post("/api/admin/reset")
+
+        print("ALL 6 HERO SCENARIOS + SECURITY GUARDRAILS + SUPERVISOR OVERRIDE + KB VECTOR SEARCH VERIFIED SUCCESSFULLY!")
 
 
 if __name__ == "__main__":

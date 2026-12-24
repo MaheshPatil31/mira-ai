@@ -24,6 +24,7 @@ def seed_database(reset: bool = False) -> dict:
         conn.executescript(
             f"""
             DROP TABLE IF EXISTS customer_emails{cascade};
+            DROP TABLE IF EXISTS kb_chunks{cascade};
             DROP TABLE IF EXISTS kb_articles{cascade};
             DROP TABLE IF EXISTS audit_logs{cascade};
             DROP TABLE IF EXISTS tickets{cascade};

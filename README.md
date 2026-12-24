@@ -8,7 +8,9 @@
 
 - **Frontend (Vercel):** Multi-page static portals (`frontend/` + `frontend/vercel.json`) served globally via Vercel Edge CDN.
 - **Backend API & Voice Engine (Render Docker Web Service):** FastAPI (`backend/main.py`, `Dockerfile`, `render.yaml`) powering multilingual LLM routing (`Gemini 3 Flash`, `Groq`, `OpenAI`, or zero-key `Smart Deterministic Engine`), speech-band noise-filtered STT, gibberish/fallback recovery, and Microsoft Edge Neural TTS (`en-US-AriaNeural` & `hi-IN-SwaraNeural`).
-- **Database (Supabase Postgres + Local SQLite Fallback):** Dual-mode persistence in `backend/database.py`—automatically uses **Supabase Postgres** when `DATABASE_URL` is set (with Row-Level Security enabled on all 9 tables), and falls back to local `mira_support.db` SQLite for zero-config local dev & CI tests.
+- **Database & Knowledge Base Vector Search (Supabase Postgres + `pgvector` + SQLite Fallback):**
+  - Dual-mode persistence in `backend/database.py`—automatically uses **Supabase Postgres** when `DATABASE_URL` is set (with Row-Level Security enabled across all tables), and falls back to local `mira_support.db` SQLite for zero-config local dev & CI tests.
+  - **Knowledge Base Semantic Search (`backend/knowledge_base.py`):** Uses `pgvector` (`kb_chunks` with HNSW cosine similarity index and 768-dim `gemini-embedding-001` / `text-embedding-3-small` embeddings) strictly for Knowledge Base retrieval (`search_knowledge_base`), returning the top 3 semantic matches with similarity scores and falling back automatically to deterministic keyword search on SQLite, CI, missing embedding keys, or embedding errors.
 - **CI/CD (GitHub Actions):** `.github/workflows/ci.yml` runs secret scanning, JS & Python syntax validation, and the full in-memory ASGI E2E guardrail verification suite on every push and PR.
 
 ---
@@ -20,6 +22,16 @@
 ```
 
 Open **http://127.0.0.1:8000** in Google Chrome or Microsoft Edge.
+
+---
+
+## Reindex Knowledge Base Embeddings (`pgvector`)
+
+When connected to Supabase Postgres (`DATABASE_URL` + `GEMINI_API_KEY` or `OPENAI_API_KEY`), new KB articles added via `/api/kb` are embedded automatically. To backfill or reindex all existing KB articles into `kb_chunks`:
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.reindex_knowledge
+```
 
 ---
 
