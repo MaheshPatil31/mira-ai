@@ -16,6 +16,8 @@ services:
         sync: false
       - key: ACTIVE_LLM_PROVIDER
         value: auto
+      - key: MIRA_JWT_SECRET
+        sync: false
       - key: GEMINI_MODEL
         value: gemini-3-flash-preview
       - key: AUTO_REFUND_MAX_LIMIT

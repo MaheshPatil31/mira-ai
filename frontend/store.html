@@ -128,6 +128,7 @@
       <a href="/" class="nav-link">Home</a>
       <a href="/store" class="nav-link active">🛍️ NovaMart Store</a>
       <a href="/support" class="nav-link">🎧 Customer Support</a>
+      <a href="/login" class="nav-link">👤 Account / Login</a>
       <a href="/crm" class="nav-link">🏢 Company CRM</a>
     </nav>
 
@@ -162,7 +163,10 @@
       <aside class="card checkout-panel">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
           <h3 style="font-size:17px;">Checkout Details</h3>
-          <button type="button" class="btn btn-xs btn-ghost" id="btnRandomCustomer">👤 New Customer</button>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <a href="/login" class="btn btn-xs btn-primary">🔐 Create account</a>
+            <button type="button" class="btn btn-xs btn-ghost" id="btnRandomCustomer">🎲 Demo customer</button>
+          </div>
         </div>
 
         <form id="checkoutForm">

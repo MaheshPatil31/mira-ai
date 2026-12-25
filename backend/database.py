@@ -221,7 +221,8 @@ CREATE TABLE IF NOT EXISTS customers (
     email TEXT UNIQUE NOT NULL,
     phone TEXT UNIQUE NOT NULL,
     tier TEXT NOT NULL DEFAULT 'Standard',
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    password_hash TEXT
 );
 
 CREATE TABLE IF NOT EXISTS orders (
@@ -300,6 +301,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'ACTIVE';
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS closed_at TEXT;
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS password_hash TEXT;
 
 CREATE TABLE IF NOT EXISTS kb_articles (
     id TEXT PRIMARY KEY,
@@ -401,7 +403,8 @@ def init_db() -> None:
             email TEXT UNIQUE NOT NULL,
             phone TEXT UNIQUE NOT NULL,
             tier TEXT NOT NULL DEFAULT 'Standard',
-            created_at TEXT NOT NULL
+            created_at TEXT NOT NULL,
+            password_hash TEXT
         );
 
         CREATE TABLE IF NOT EXISTS orders (
@@ -507,6 +510,9 @@ def init_db() -> None:
     )
 
     existing_cols = {row["name"] for row in cur.execute("PRAGMA table_info(sessions)").fetchall()}
+    customer_cols = {row["name"] for row in cur.execute("PRAGMA table_info(customers)").fetchall()}
+    if "password_hash" not in customer_cols:
+        cur.execute("ALTER TABLE customers ADD COLUMN password_hash TEXT;")
     if "human_takeover" not in existing_cols:
         cur.execute("ALTER TABLE sessions ADD COLUMN human_takeover INTEGER NOT NULL DEFAULT 0;")
     if "supervisor_name" not in existing_cols:

@@ -1,4 +1,5 @@
 const STORAGE_SESSION_KEY = "mira_active_session_id";
+const AUTH_TOKEN_KEY = "mira_access_token";
 
 let currentSessionId = null;
 let currentMode = "chat";
@@ -143,11 +144,24 @@ function setSupportMode(mode) {
 
 async function initOrRestoreSession() {
   const savedId = sessionStorage.getItem(STORAGE_SESSION_KEY);
+  let loggedInCustomer = null;
+  const authToken = localStorage.getItem(AUTH_TOKEN_KEY);
+  if (authToken) {
+    try {
+      const authRes = await fetch("/api/auth/me", { headers: { Authorization: `Bearer ${authToken}` } });
+      if (authRes.ok) loggedInCustomer = (await authRes.json()).customer;
+      else localStorage.removeItem(AUTH_TOKEN_KEY);
+    } catch (_) {}
+  }
   if (savedId) {
     try {
       const r = await fetch(`/api/session/${encodeURIComponent(savedId)}`);
       if (r.ok) {
         const state = await r.json();
+        // A session created before login must not be reused for the account user.
+        if (loggedInCustomer && (!state.verified_customer || state.verified_customer.id !== loggedInCustomer.id)) {
+          sessionStorage.removeItem(STORAGE_SESSION_KEY);
+        } else {
         currentSessionId = state.session_id;
         renderSessionHeader(state.verified_customer, state.ticket);
         updateTakeoverBanner(state.human_takeover, state.supervisor_name);
@@ -167,6 +181,7 @@ async function initOrRestoreSession() {
             }
           });
           return;
+        }
         }
       }
       if (r.status === 410) {
@@ -188,7 +203,7 @@ async function createFreshSession(clearStorage = true) {
   const r = await fetch("/api/session/new", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ channel: currentMode }),
+    body: JSON.stringify({ channel: currentMode, access_token: localStorage.getItem(AUTH_TOKEN_KEY) }),
   });
   const d = await r.json();
   currentSessionId = d.session_id;

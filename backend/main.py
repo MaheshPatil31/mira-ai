@@ -4,13 +4,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Header
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from backend.database import dict_from_row, get_connection, is_postgres, rows_to_dicts
+from backend.auth import create_access_token, create_customer_account, customer_from_token, login_customer
 from backend.knowledge_base import add_kb_article, ensure_kb_seeded, list_kb_articles
 from backend.mira_agent import (
     detect_target_language,
@@ -73,13 +74,26 @@ app.add_middleware(
 @app.middleware("http")
 async def disable_static_cache_in_dev(request, call_next):
     response = await call_next(request)
-    if request.url.path in ("/", "/store", "/support", "/crm") or request.url.path.startswith("/static/"):
+    if request.url.path in ("/", "/store", "/support", "/login", "/crm") or request.url.path.startswith("/static/"):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return response
 
 
 class NewSessionRequest(BaseModel):
     channel: str = "chat"
+    access_token: Optional[str] = None
+
+
+class SignupRequest(BaseModel):
+    name: str
+    email: str
+    phone: str
+    password: str
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
 
 
 class ChatTurnRequest(BaseModel):
@@ -141,9 +155,10 @@ def health_check():
 def create_session(req: NewSessionRequest):
     session_id = f"sess-{uuid.uuid4().hex[:10]}"
     conn = get_connection()
+    customer = customer_from_token(req.access_token)
     conn.execute(
-        "INSERT INTO sessions (session_id, channel, messages_json, created_at) VALUES (?, ?, '[]', ?)",
-        (session_id, req.channel, utc_now_iso()),
+        "INSERT INTO sessions (session_id, channel, verified_customer_id, messages_json, created_at) VALUES (?, ?, ?, '[]', ?)",
+        (session_id, req.channel, customer["id"] if customer else None, utc_now_iso()),
     )
     conn.commit()
     conn.close()
@@ -151,7 +166,39 @@ def create_session(req: NewSessionRequest):
         "session_id": session_id,
         "channel": req.channel,
         "engine": get_active_engine(),
+        "customer": customer,
     }
+
+
+@app.post("/api/auth/signup")
+def signup(req: SignupRequest):
+    name = req.name.strip()
+    email = req.email.strip().lower()
+    phone = "".join(ch for ch in req.phone if ch.isdigit())[-10:]
+    if len(name) < 2 or "@" not in email or len(phone) != 10 or len(req.password) < 8:
+        raise HTTPException(status_code=400, detail="Enter a name, valid email, 10-digit phone, and password of at least 8 characters.")
+    try:
+        customer = create_customer_account(name, email, phone, req.password)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    return {"access_token": create_access_token(customer["id"]), "token_type": "bearer", "customer": customer}
+
+
+@app.post("/api/auth/login")
+def login(req: LoginRequest):
+    customer = login_customer(req.email.strip().lower(), req.password)
+    if not customer:
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+    return {"access_token": create_access_token(customer["id"]), "token_type": "bearer", "customer": customer}
+
+
+@app.get("/api/auth/me")
+def auth_me(authorization: Optional[str] = Header(default=None)):
+    token = authorization.removeprefix("Bearer ").strip() if authorization else None
+    customer = customer_from_token(token)
+    if not customer:
+        raise HTTPException(status_code=401, detail="Not logged in.")
+    return {"customer": customer}
 
 
 def _ensure_active_session(session_id: str) -> None:
@@ -480,8 +527,12 @@ def store_catalog():
 
 
 @app.post("/api/store/checkout")
-def store_checkout(req: StoreCheckoutRequest):
+def store_checkout(req: StoreCheckoutRequest, authorization: Optional[str] = Header(default=None)):
     try:
+        token = authorization.removeprefix("Bearer ").strip() if authorization else None
+        account = customer_from_token(token)
+        if account:
+            req = req.model_copy(update={"customer_name": account["name"], "customer_email": account["email"], "customer_phone": account["phone"]})
         return place_store_order(req)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -867,6 +918,11 @@ def serve_store():
 @app.get("/support")
 def serve_support():
     return FileResponse(str(FRONTEND_DIR / "support.html"))
+
+
+@app.get("/login")
+def serve_login():
+    return FileResponse(str(FRONTEND_DIR / "login.html"))
 
 
 @app.get("/crm")

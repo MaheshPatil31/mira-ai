@@ -1,9 +1,11 @@
 let catalog = [];
 let selectedSkus = new Set(["SKU-101"]);
 const STORE_CUSTOMER_KEY = "mira_store_customer_profile";
+const AUTH_TOKEN_KEY = "mira_access_token";
 
 document.addEventListener("DOMContentLoaded", async () => {
   restoreStoreCustomer();
+  await loadLoggedInCustomer();
   document.getElementById("tabShop").addEventListener("click", () => switchStorePane("shop"));
   document.getElementById("tabMyOrders").addEventListener("click", () => {
     document.getElementById("lookupPhone").value = document.getElementById("stPhone").value.trim() || "9876543210";
@@ -24,6 +26,24 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   await fetchCatalog();
 });
+
+async function loadLoggedInCustomer() {
+  const token = localStorage.getItem(AUTH_TOKEN_KEY);
+  if (!token) return;
+  try {
+    const r = await fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } });
+    if (!r.ok) throw new Error("expired");
+    const d = await r.json();
+    const c = d.customer;
+    document.getElementById("stName").value = c.name || "";
+    document.getElementById("stPhone").value = c.phone || "";
+    document.getElementById("stEmail").value = c.email || "";
+    document.getElementById("lookupPhone").value = c.phone || "";
+    ["stName", "stPhone", "stEmail"].forEach((id) => { document.getElementById(id).readOnly = true; });
+  } catch (_) {
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+  }
+}
 
 function restoreStoreCustomer() {
   try {
@@ -119,9 +139,12 @@ async function submitCheckout(e) {
   };
 
   try {
+    const headers = { "Content-Type": "application/json" };
+    const token = localStorage.getItem(AUTH_TOKEN_KEY);
+    if (token) headers.Authorization = `Bearer ${token}`;
     const r = await fetch("/api/store/checkout", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(payload),
     });
     const d = await r.json();

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaMart Account — Mira AI</title>
+  <link rel="stylesheet" href="/static/shared.css" />
+  <style>
+    .auth-card { max-width: 480px; margin: 42px auto; }
+    .auth-tabs { display:flex; gap:8px; margin-bottom:22px; }
+    .auth-tab { flex:1; }
+    .auth-tab.active { background:var(--accent); color:#fff; }
+    #authMessage { margin-top:14px; font-size:13px; min-height:20px; }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="nav-brand"><div class="nav-logo">M</div><span>Mira AI</span></a>
+    <nav class="nav-links">
+      <a href="/store" class="nav-link">🛍️ NovaMart Store</a>
+      <a href="/support" class="nav-link">🎧 Customer Support</a>
+    </nav>
+  </header>
+  <main class="page-container">
+    <section class="card auth-card">
+      <h1 class="page-title" style="font-size:28px;">Your NovaMart account</h1>
+      <p class="page-desc">Create an account once, then Mira will use your own customer profile and orders.</p>
+      <div class="auth-tabs">
+        <button class="btn btn-ghost auth-tab active" id="tabLogin">Log in</button>
+        <button class="btn btn-ghost auth-tab" id="tabSignup">Create account</button>
+      </div>
+      <form id="authForm">
+        <div class="form-group hidden" id="nameGroup"><label>Full name</label><input class="input" id="authName" autocomplete="name" /></div>
+        <div class="form-group"><label>Email</label><input class="input" id="authEmail" type="email" required autocomplete="email" /></div>
+        <div class="form-group hidden" id="phoneGroup"><label>Phone</label><input class="input" id="authPhone" inputmode="tel" autocomplete="tel" /></div>
+        <div class="form-group"><label>Password <span id="passwordHint" style="color:var(--muted);">(8+ characters)</span></label><input class="input" id="authPassword" type="password" required minlength="8" autocomplete="current-password" /></div>
+        <button class="btn btn-primary" style="width:100%;" id="authSubmit">Log in</button>
+      </form>
+      <div id="authMessage"></div>
+    </section>
+  </main>
+  <script src="/static/shared.js"></script>
+  <script src="/static/login.js"></script>
+</body>
+</html>
