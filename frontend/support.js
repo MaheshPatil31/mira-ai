@@ -69,14 +69,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   setInterval(pollSessionForSupervisorUpdates, 2500);
 });
 
-function closeCurrentSessionOnUnload() {
-  if (!currentSessionId || !navigator.sendBeacon) return;
-  const payload = new Blob([JSON.stringify({})], { type: "application/json" });
-  navigator.sendBeacon(`/api/session/${encodeURIComponent(currentSessionId)}/close`, payload);
-}
-
-window.addEventListener("pagehide", closeCurrentSessionOnUnload);
-
 function getSelectedLang() {
   return document.getElementById("langSelect")?.value || "auto";
 }

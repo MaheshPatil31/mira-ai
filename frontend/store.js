@@ -1,7 +1,9 @@
 let catalog = [];
 let selectedSkus = new Set(["SKU-101"]);
+const STORE_CUSTOMER_KEY = "mira_store_customer_profile";
 
 document.addEventListener("DOMContentLoaded", async () => {
+  restoreStoreCustomer();
   document.getElementById("tabShop").addEventListener("click", () => switchStorePane("shop"));
   document.getElementById("tabMyOrders").addEventListener("click", () => {
     document.getElementById("lookupPhone").value = document.getElementById("stPhone").value.trim() || "9876543210";
@@ -22,6 +24,20 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   await fetchCatalog();
 });
+
+function restoreStoreCustomer() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_CUSTOMER_KEY) || "null");
+    if (!saved) return;
+    document.getElementById("stName").value = saved.name || "";
+    document.getElementById("stPhone").value = saved.phone || "";
+    document.getElementById("stEmail").value = saved.email || "";
+    document.getElementById("stAddress").value = saved.address || "";
+    document.getElementById("lookupPhone").value = saved.phone || "";
+  } catch (_) {
+    localStorage.removeItem(STORE_CUSTOMER_KEY);
+  }
+}
 
 function switchStorePane(pane) {
   document.getElementById("tabShop").classList.toggle("active", pane === "shop");
@@ -113,6 +129,16 @@ async function submitCheckout(e) {
       alert(d.detail || "Checkout failed");
       return;
     }
+
+    localStorage.setItem(
+      STORE_CUSTOMER_KEY,
+      JSON.stringify({
+        name: payload.customer_name,
+        phone: d.customer.phone,
+        email: payload.customer_email,
+        address: payload.shipping_address,
+      })
+    );
 
     const chatUrl = `/support?mode=chat&phone=${encodeURIComponent(d.customer.phone)}&prompt=${encodeURIComponent(d.suggested_prompt)}`;
     const voiceUrl = `/support?mode=voice&phone=${encodeURIComponent(d.customer.phone)}&prompt=${encodeURIComponent(d.suggested_prompt)}`;
