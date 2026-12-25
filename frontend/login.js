@@ -2,6 +2,9 @@ const AUTH_TOKEN_KEY = "mira_access_token";
 let authMode = "login";
 
 document.addEventListener("DOMContentLoaded", () => {
+  // Account login is intentionally scoped to this browser session. Remove any
+  // token created by the previous persistent-login implementation.
+  localStorage.removeItem(AUTH_TOKEN_KEY);
   document.getElementById("tabLogin").addEventListener("click", () => setAuthMode("login"));
   document.getElementById("tabSignup").addEventListener("click", () => setAuthMode("signup"));
   document.getElementById("authForm").addEventListener("submit", submitAuth);
@@ -36,7 +39,7 @@ async function submitAuth(event) {
     const response = await fetch(`/api/auth/${authMode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || "Authentication failed.");
-    localStorage.setItem(AUTH_TOKEN_KEY, data.access_token);
+    sessionStorage.setItem(AUTH_TOKEN_KEY, data.access_token);
     localStorage.setItem("mira_store_customer_profile", JSON.stringify({ name: data.customer.name, phone: data.customer.phone, email: data.customer.email, address: "" }));
     message.style.color = "#6ee7b7";
     message.textContent = `Welcome, ${data.customer.name}. Opening the store...`;

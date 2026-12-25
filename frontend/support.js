@@ -64,6 +64,7 @@ let calibrationCount = 0;
 let calibrationAccum = 0.0;
 
 document.addEventListener("DOMContentLoaded", async () => {
+  localStorage.removeItem(AUTH_TOKEN_KEY);
   bindSupportEvents();
   await initOrRestoreSession();
   await handleIncomingUrlParams();
@@ -145,12 +146,12 @@ function setSupportMode(mode) {
 async function initOrRestoreSession() {
   const savedId = sessionStorage.getItem(STORAGE_SESSION_KEY);
   let loggedInCustomer = null;
-  const authToken = localStorage.getItem(AUTH_TOKEN_KEY);
+  const authToken = sessionStorage.getItem(AUTH_TOKEN_KEY);
   if (authToken) {
     try {
       const authRes = await fetch("/api/auth/me", { headers: { Authorization: `Bearer ${authToken}` } });
       if (authRes.ok) loggedInCustomer = (await authRes.json()).customer;
-      else localStorage.removeItem(AUTH_TOKEN_KEY);
+      else sessionStorage.removeItem(AUTH_TOKEN_KEY);
     } catch (_) {}
   }
   if (savedId) {
@@ -159,7 +160,10 @@ async function initOrRestoreSession() {
       if (r.ok) {
         const state = await r.json();
         // A session created before login must not be reused for the account user.
-        if (loggedInCustomer && (!state.verified_customer || state.verified_customer.id !== loggedInCustomer.id)) {
+        if (
+          (!authToken && state.verified_customer?.id?.startsWith("CUST-NEW-")) ||
+          (loggedInCustomer && (!state.verified_customer || state.verified_customer.id !== loggedInCustomer.id))
+        ) {
           sessionStorage.removeItem(STORAGE_SESSION_KEY);
         } else {
         currentSessionId = state.session_id;
@@ -203,7 +207,7 @@ async function createFreshSession(clearStorage = true) {
   const r = await fetch("/api/session/new", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ channel: currentMode, access_token: localStorage.getItem(AUTH_TOKEN_KEY) }),
+    body: JSON.stringify({ channel: currentMode, access_token: sessionStorage.getItem(AUTH_TOKEN_KEY) }),
   });
   const d = await r.json();
   currentSessionId = d.session_id;

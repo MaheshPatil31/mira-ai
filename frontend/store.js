@@ -1,9 +1,10 @@
 let catalog = [];
-let selectedSkus = new Set(["SKU-101"]);
+let selectedSkus = new Set();
 const STORE_CUSTOMER_KEY = "mira_store_customer_profile";
 const AUTH_TOKEN_KEY = "mira_access_token";
 
 document.addEventListener("DOMContentLoaded", async () => {
+  localStorage.removeItem(AUTH_TOKEN_KEY);
   restoreStoreCustomer();
   await loadLoggedInCustomer();
   document.getElementById("tabShop").addEventListener("click", () => switchStorePane("shop"));
@@ -28,7 +29,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 
 async function loadLoggedInCustomer() {
-  const token = localStorage.getItem(AUTH_TOKEN_KEY);
+  const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
   if (!token) return;
   try {
     const r = await fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } });
@@ -41,7 +42,7 @@ async function loadLoggedInCustomer() {
     document.getElementById("lookupPhone").value = c.phone || "";
     ["stName", "stPhone", "stEmail"].forEach((id) => { document.getElementById(id).readOnly = true; });
   } catch (_) {
-    localStorage.removeItem(AUTH_TOKEN_KEY);
+    sessionStorage.removeItem(AUTH_TOKEN_KEY);
   }
 }
 
@@ -117,7 +118,7 @@ function renderCatalog() {
 }
 
 window.toggleProduct = function (sku) {
-  if (selectedSkus.has(sku) && selectedSkus.size > 1) selectedSkus.delete(sku);
+  if (selectedSkus.has(sku)) selectedSkus.delete(sku);
   else selectedSkus.add(sku);
   renderCatalog();
 };
@@ -140,7 +141,7 @@ async function submitCheckout(e) {
 
   try {
     const headers = { "Content-Type": "application/json" };
-    const token = localStorage.getItem(AUTH_TOKEN_KEY);
+    const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
     if (token) headers.Authorization = `Bearer ${token}`;
     const r = await fetch("/api/store/checkout", {
       method: "POST",
@@ -163,8 +164,8 @@ async function submitCheckout(e) {
       })
     );
 
-    const chatUrl = `/support?mode=chat&phone=${encodeURIComponent(d.customer.phone)}&prompt=${encodeURIComponent(d.suggested_prompt)}`;
-    const voiceUrl = `/support?mode=voice&phone=${encodeURIComponent(d.customer.phone)}&prompt=${encodeURIComponent(d.suggested_prompt)}`;
+    const orderList = d.orders || [{ order_id: d.order_id, total_amount: d.total_amount, suggested_prompt: d.suggested_prompt }];
+    const allOrderIds = orderList.map((o) => o.order_id).join(", ");
 
     const banner = document.getElementById("receiptBanner");
     banner.classList.remove("hidden");
@@ -172,15 +173,16 @@ async function submitCheckout(e) {
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
         <div>
           <div style="font-size:17px; font-weight:800; color:#6ee7b7;">
-            🎉 Order Placed: <span class="mono">${d.order_id}</span> ($${d.total_amount.toFixed(2)})
+            🎉 ${orderList.length} Separate Order${orderList.length === 1 ? "" : "s"} Placed
           </div>
-          <div style="font-size:13.5px; color:var(--text-soft); margin-top:4px;">
-            ${escapeHtml(d.incident_note)}
-          </div>
+          <div style="font-size:13.5px; color:var(--text-soft); margin-top:4px;">Each selected product has its own order, payment, shipment, and issue state.</div>
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <a href="${chatUrl}" class="btn btn-sm btn-primary">💬 Chat with Mira About ${d.order_id} →</a>
-          <a href="${voiceUrl}" class="btn btn-sm btn-ghost">🎙️ Voice Call Mira →</a>
+          ${orderList.map((o) => {
+            const chatUrl = `/support?mode=chat&phone=${encodeURIComponent(d.customer.phone)}&prompt=${encodeURIComponent(o.suggested_prompt)}`;
+            const voiceUrl = `/support?mode=voice&phone=${encodeURIComponent(d.customer.phone)}&prompt=${encodeURIComponent(o.suggested_prompt)}`;
+            return `<span class="mono" style="align-self:center;">${o.order_id}</span><a href="${chatUrl}" class="btn btn-sm btn-primary">💬 Ask Mira</a><a href="${voiceUrl}" class="btn btn-sm btn-ghost">🎙️ Voice</a>`;
+          }).join("")}
         </div>
       </div>
     `;

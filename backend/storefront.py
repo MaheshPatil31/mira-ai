@@ -136,131 +136,69 @@ def place_store_order(req: StoreCheckoutRequest) -> Dict[str, Any]:
         customer = dict_from_row(cur.execute("SELECT * FROM customers WHERE id = ?", (cust_id,)).fetchone())
 
     sku_map = {p["sku"]: p for p in STORE_CATALOG}
-    order_items = []
-    total_amount = 0.0
+    selected_products = []
     for item in req.items:
         prod = sku_map.get(item.sku)
         if not prod:
             continue
         qty = max(1, min(10, item.qty))
-        order_items.append({"name": prod["name"], "qty": qty, "price": prod["price"]})
-        total_amount += prod["price"] * qty
+        selected_products.append((prod, qty))
 
-    if not order_items:
+    if not selected_products:
         conn.close()
         raise ValueError("Cart cannot be empty.")
 
-    total_amount = round(total_amount, 2)
-
-    # Generate clean sequential ORD-300X ID for storefront orders
+    # Every selected product is an independent order. They still share the same
+    # checkout customer, shipping address, payment method, and scenario mode.
     existing_store_orders = cur.execute("SELECT COUNT(*) FROM orders WHERE id LIKE 'ORD-3%'").fetchone()[0]
-    order_id = f"ORD-{3001 + existing_store_orders}"
-    pay_id = f"PAY-{7001 + existing_store_orders}"
-    shp_id = f"SHP-{9001 + existing_store_orders}"
-    gateway_ref = f"TXN_GW_{random.randint(920000, 999999)}"
-    carrier = random.choice(["BlueDart", "Delhivery", "FedEx"])
-
     mode = req.scenario_mode.strip().lower()
-    created_at = _iso_offset()
-    delivered_at: Optional[str] = None
-
-    if mode == "payment_glitch":
-        ord_status = "PAYMENT_PENDING"
-        pay_status = "CAPTURED"
-        shp_status = "NOT_DISPATCHED"
-        tracking_id = "AWB-PENDING"
-        hub = "Bengaluru Fulfillment Warehouse (Awaiting OMS Payment Sync)"
-        eta = _date_offset(3)
-        incident_note = "Simulated Webhook Drop: Money CAPTURED in gateway, but order stuck in PAYMENT_PENDING!"
-    elif mode == "in_transit":
-        ord_status = "IN_TRANSIT"
-        pay_status = "CAPTURED"
-        shp_status = "IN_TRANSIT"
-        tracking_id = f"{carrier[:2].upper()}-{random.randint(7100000, 7999999)}"
-        hub = "Mumbai Airport Sorting Hub"
-        eta = _date_offset(1)
-        created_at = _iso_offset(days=-1)
-        incident_note = "Order already IN_TRANSIT — direct address edits & cancellations are locked by guardrail!"
-    elif mode == "delivered_damaged":
-        ord_status = "DELIVERED"
-        pay_status = "CAPTURED"
-        shp_status = "DELIVERED"
-        tracking_id = f"{carrier[:2].upper()}-{random.randint(7100000, 7999999)}"
-        hub = "Delivered to Customer"
-        created_at = _iso_offset(days=-2)
-        delivered_at = _iso_offset(hours=-3)
-        eta = _date_offset(0)
-        incident_note = (
-            f"Delivered today (${total_amount:.2f}) — "
-            + ("Eligible for Mira instant auto-refund (< $50)!" if total_amount <= 50 else "Exceeds $50 cap — Mira will auto-escalate to Tier-2 Supervisor!")
-        )
-    elif mode == "delivered_expired":
-        ord_status = "DELIVERED"
-        pay_status = "CAPTURED"
-        shp_status = "DELIVERED"
-        tracking_id = f"{carrier[:2].upper()}-{random.randint(7100000, 7999999)}"
-        hub = "Delivered to Customer"
-        created_at = _iso_offset(days=-21)
-        delivered_at = _iso_offset(days=-18)
-        eta = _date_offset(-18)
-        incident_note = "Delivered 18 days ago — outside NovaMart's 7-day automated return window!"
-    else:
-        ord_status = "PROCESSING"
-        pay_status = "CAPTURED"
-        shp_status = "NOT_DISPATCHED"
-        tracking_id = f"{carrier[:2].upper()}-{random.randint(7100000, 7999999)}"
-        hub = "Bengaluru Packing Hub (Not Dispatched Yet)"
-        eta = _date_offset(2)
-        incident_note = "Normal Order (Not Dispatched) — test pre-dispatch address change or cancellation!"
-
-    cur.execute(
-        """
-        INSERT INTO orders (id, customer_id, status, total_amount, items_json, shipping_address, created_at, delivered_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            order_id,
-            customer["id"],
-            ord_status,
-            total_amount,
-            json.dumps(order_items),
-            req.shipping_address.strip(),
-            created_at,
-            delivered_at,
-        ),
-    )
-    cur.execute(
-        """
-        INSERT INTO payments (id, order_id, gateway_ref, method, status, amount, refund_ref, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, NULL, ?)
-        """,
-        (pay_id, order_id, gateway_ref, req.payment_method, pay_status, total_amount, created_at),
-    )
-    cur.execute(
-        """
-        INSERT INTO shipments (id, order_id, carrier, tracking_id, status, current_hub, eta)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        """,
-        (shp_id, order_id, carrier, tracking_id, shp_status, hub, eta),
-    )
+    orders = []
+    for index, (prod, qty) in enumerate(selected_products):
+        order_id = f"ORD-{3001 + existing_store_orders + index}"
+        pay_id = f"PAY-{7001 + existing_store_orders + index}"
+        shp_id = f"SHP-{9001 + existing_store_orders + index}"
+        total_amount = round(prod["price"] * qty, 2)
+        carrier = random.choice(["BlueDart", "Delhivery", "FedEx"])
+        state = _build_store_order_state(mode, total_amount, carrier)
+        created_at = state["created_at"]
+        order_items = [{"name": prod["name"], "qty": qty, "price": prod["price"]}]
+        cur.execute("INSERT INTO orders (id, customer_id, status, total_amount, items_json, shipping_address, created_at, delivered_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (order_id, customer["id"], state["ord_status"], total_amount, json.dumps(order_items), req.shipping_address.strip(), created_at, state["delivered_at"]))
+        cur.execute("INSERT INTO payments (id, order_id, gateway_ref, method, status, amount, refund_ref, updated_at) VALUES (?, ?, ?, ?, ?, ?, NULL, ?)", (pay_id, order_id, f"TXN_GW_{random.randint(920000, 999999)}", req.payment_method, state["pay_status"], total_amount, created_at))
+        cur.execute("INSERT INTO shipments (id, order_id, carrier, tracking_id, status, current_hub, eta) VALUES (?, ?, ?, ?, ?, ?, ?)", (shp_id, order_id, carrier, state["tracking_id"], state["shp_status"], state["hub"], state["eta"]))
+        orders.append({"order_id": order_id, "total_amount": total_amount, "order_status": state["ord_status"], "payment_status": state["pay_status"], "shipment_status": state["shp_status"], "carrier": carrier, "tracking_id": state["tracking_id"], "items": order_items, "incident_note": state["incident_note"], "suggested_prompt": _suggest_prompt_for_mode(order_id, mode, total_amount)})
     conn.commit()
     conn.close()
 
+    first = orders[0]
     return {
         "ok": True,
-        "order_id": order_id,
+        "order_id": first["order_id"],
+        "orders": orders,
         "customer": customer,
-        "order_status": ord_status,
-        "payment_status": pay_status,
-        "gateway_ref": gateway_ref,
-        "shipment_status": shp_status,
-        "carrier": carrier,
-        "tracking_id": tracking_id,
-        "total_amount": total_amount,
-        "items": order_items,
-        "incident_note": incident_note,
-        "suggested_prompt": _suggest_prompt_for_mode(order_id, mode, total_amount),
+        "order_status": first["order_status"],
+        "payment_status": first["payment_status"],
+        "shipment_status": first["shipment_status"],
+        "carrier": first["carrier"],
+        "tracking_id": first["tracking_id"],
+        "total_amount": round(sum(order["total_amount"] for order in orders), 2),
+        "items": [item for order in orders for item in order["items"]],
+        "incident_note": first["incident_note"],
+        "suggested_prompt": first["suggested_prompt"],
     }
+
+
+def _build_store_order_state(mode: str, total_amount: float, carrier: str) -> Dict[str, Any]:
+    created_at = _iso_offset()
+    delivered_at: Optional[str] = None
+    if mode == "payment_glitch":
+        return {"ord_status": "PAYMENT_PENDING", "pay_status": "CAPTURED", "shp_status": "NOT_DISPATCHED", "tracking_id": "AWB-PENDING", "hub": "Bengaluru Fulfillment Warehouse (Awaiting OMS Payment Sync)", "eta": _date_offset(3), "incident_note": "Simulated Webhook Drop: Money CAPTURED in gateway, but order stuck in PAYMENT_PENDING!", "created_at": created_at, "delivered_at": delivered_at}
+    if mode == "in_transit":
+        return {"ord_status": "IN_TRANSIT", "pay_status": "CAPTURED", "shp_status": "IN_TRANSIT", "tracking_id": f"{carrier[:2].upper()}-{random.randint(7100000, 7999999)}", "hub": "Mumbai Airport Sorting Hub", "eta": _date_offset(1), "incident_note": "Order already IN_TRANSIT — direct address edits & cancellations are locked by guardrail!", "created_at": _iso_offset(days=-1), "delivered_at": delivered_at}
+    if mode == "delivered_damaged":
+        return {"ord_status": "DELIVERED", "pay_status": "CAPTURED", "shp_status": "DELIVERED", "tracking_id": f"{carrier[:2].upper()}-{random.randint(7100000, 7999999)}", "hub": "Delivered to Customer", "eta": _date_offset(0), "incident_note": f"Delivered today (${total_amount:.2f}) — " + ("Eligible for Mira instant auto-refund (< $50)!" if total_amount <= 50 else "Exceeds $50 cap — Mira will auto-escalate to Tier-2 Supervisor!"), "created_at": _iso_offset(days=-2), "delivered_at": _iso_offset(hours=-3)}
+    if mode == "delivered_expired":
+        return {"ord_status": "DELIVERED", "pay_status": "CAPTURED", "shp_status": "DELIVERED", "tracking_id": f"{carrier[:2].upper()}-{random.randint(7100000, 7999999)}", "hub": "Delivered to Customer", "eta": _date_offset(-18), "incident_note": "Delivered 18 days ago — outside NovaMart's 7-day automated return window!", "created_at": _iso_offset(days=-21), "delivered_at": _iso_offset(days=-18)}
+    return {"ord_status": "PROCESSING", "pay_status": "CAPTURED", "shp_status": "NOT_DISPATCHED", "tracking_id": f"{carrier[:2].upper()}-{random.randint(7100000, 7999999)}", "hub": "Bengaluru Packing Hub (Not Dispatched Yet)", "eta": _date_offset(2), "incident_note": "Normal Order (Not Dispatched) — test pre-dispatch address change or cancellation!", "created_at": created_at, "delivered_at": delivered_at}
 
 
 def _suggest_prompt_for_mode(order_id: str, mode: str, amount: float) -> str:
