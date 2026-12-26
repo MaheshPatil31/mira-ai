@@ -465,6 +465,12 @@ async function pollSessionForSupervisorUpdates() {
   } catch (_) {}
 }
 
+function formatChatMessageHtml(text) {
+  return escapeHtml(text)
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+}
+
 function renderChatBubble(role, content, toolCalls = [], customSender = null, uiCards = []) {
   const area = document.getElementById("chatArea");
   const wrap = document.createElement("div");
@@ -477,7 +483,11 @@ function renderChatBubble(role, content, toolCalls = [], customSender = null, ui
 
   const bub = document.createElement("div");
   bub.className = "msg-bubble";
-  bub.textContent = content;
+  if (role === "assistant" || role === "supervisor") {
+    bub.innerHTML = formatChatMessageHtml(content);
+  } else {
+    bub.textContent = content;
+  }
   wrap.appendChild(bub);
 
   if (uiCards && uiCards.length > 0) {

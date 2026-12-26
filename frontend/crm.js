@@ -112,9 +112,9 @@ async function loadCrmData() {
         <div class="crm-item">
           <div class="crm-item-head">
             <div>
-              <span class="mono" style="font-weight:800; font-size:15.5px; color:#a5b4fc;">${o.id}</span>
+              <span class="mono" style="font-weight:700; font-size:14.5px; color:var(--accent-light);">${o.id}</span>
               <span style="margin-left:8px; font-weight:700;">${escapeHtml(title)}</span>
-              <span style="color:var(--muted); margin-left:6px;">($${o.total_amount.toFixed(2)})</span>
+              <span style="color:var(--muted); margin-left:6px; font-weight:500;">· $${o.total_amount.toFixed(2)}</span>
             </div>
             <span class="pill ${statusPillClass(o.status)}">OMS: ${o.status}</span>
           </div>
@@ -139,9 +139,9 @@ async function loadCrmData() {
         <div class="crm-item">
           <div class="crm-item-head">
             <div>
-              <span class="mono" style="font-weight:800; color:#a5b4fc;">${t.id}</span>
+              <span class="mono" style="font-weight:700; color:var(--accent-light);">${t.id}</span>
               <strong style="margin-left:8px;">${escapeHtml(t.customer_name || "Unverified Caller")}</strong>
-              ${t.order_id ? `<span class="mono" style="margin-left:6px; color:var(--muted);">(${t.order_id})</span>` : ""}
+              ${t.order_id ? `<span class="mono" style="margin-left:6px; color:var(--muted); font-size:12.5px;">(${t.order_id})</span>` : ""}
               <span class="pill pill-purple" style="margin-left:8px;">${t.channel}</span>
               ${takeoverBadge}
             </div>
@@ -264,8 +264,8 @@ async function refreshTakeoverTranscript() {
           : "var(--bg-soft)";
       return `
       <div style="padding:10px 14px; border-radius:11px; background:${bg}; border:1px solid var(--border);">
-        <div style="font-size:11px; font-weight:700; color:var(--muted); margin-bottom:3px;">${escapeHtml(who)}</div>
-        <div style="font-size:13.5px; white-space:pre-wrap;">${escapeHtml(m.content)}</div>
+        <div style="font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px;">${escapeHtml(who)}</div>
+        <div style="font-size:13.5px; white-space:pre-wrap; line-height:1.5;">${escapeHtml(m.content)}</div>
       </div>`;
     })
     .join("");

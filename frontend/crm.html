@@ -4,66 +4,121 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Company CRM &amp; Supervisor Console — Mira AI</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%2306b6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='18' fill='%23fff'%3EM%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/static/shared.css" />
   <style>
+    .live-sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--green-light);
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.11);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      margin-bottom: 10px;
+    }
     .crm-kpis {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 16px;
-      margin-bottom: 26px;
+      margin-bottom: 24px;
     }
     .kpi-box {
-      background: var(--card);
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(180deg, rgba(19, 29, 51, 0.85) 0%, rgba(11, 17, 30, 0.95) 100%);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 16px;
       padding: 18px 20px;
+      box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      transition: transform 0.16s ease, border-color 0.16s ease;
     }
+    .kpi-box::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      background: var(--kpi-accent, var(--accent));
+      opacity: 0.72;
+    }
+    .kpi-box:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+    }
+    .kpi-box.emerald { --kpi-accent: var(--green); }
+    .kpi-box.amber { --kpi-accent: var(--amber); }
+    .kpi-box.rose { --kpi-accent: var(--red); }
     .kpi-num {
-      font-size: 28px;
+      font-family: var(--font-display);
+      font-size: 30px;
       font-weight: 800;
+      letter-spacing: -0.03em;
       line-height: 1.1;
+      font-variant-numeric: tabular-nums;
     }
     .kpi-lbl {
       font-size: 12.5px;
+      font-weight: 500;
       color: var(--muted);
       margin-top: 6px;
     }
     .crm-shell {
       display: grid;
-      grid-template-columns: 240px 1fr;
-      gap: 24px;
+      grid-template-columns: 248px 1fr;
+      gap: 22px;
       align-items: start;
     }
     .crm-sidebar {
-      background: var(--card);
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.88) 0%, rgba(10, 16, 29, 0.94) 100%);
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 10px;
       position: sticky;
-      top: 88px;
+      top: 86px;
       display: flex;
       flex-direction: column;
       gap: 4px;
+      box-shadow: var(--shadow-sm);
     }
     .side-btn {
       cursor: pointer;
-      border: none;
+      border: 1px solid transparent;
       background: transparent;
       color: var(--muted);
       text-align: left;
-      padding: 11px 14px;
+      padding: 10px 13px;
       border-radius: 10px;
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 600;
-      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      transition: all 0.15s ease;
+    }
+    .side-btn svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      opacity: 0.78;
     }
     .side-btn:hover {
       color: var(--text);
-      background: var(--bg-soft);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .side-btn:hover svg {
+      opacity: 1;
     }
     .side-btn.active {
-      background: var(--accent);
+      background: linear-gradient(180deg, rgba(99, 102, 241, 0.95), rgba(79, 70, 229, 0.95));
       color: #fff;
+      border-color: rgba(129, 140, 248, 0.35);
+      box-shadow: 0 4px 14px rgba(99, 102, 241, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    .side-btn.active svg {
+      opacity: 1;
     }
     .crm-list {
       display: flex;
@@ -71,68 +126,127 @@
       gap: 14px;
     }
     .crm-item {
-      background: var(--card);
+      background: linear-gradient(180deg, rgba(19, 29, 51, 0.78) 0%, rgba(11, 17, 30, 0.92) 100%);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 15px;
       padding: 18px 20px;
+      box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      transition: border-color 0.15s ease;
+    }
+    .crm-item:hover {
+      border-color: var(--border-strong);
     }
     .crm-item-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
+      flex-wrap: wrap;
+      gap: 10px 12px;
       margin-bottom: 8px;
     }
     .meta-row {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 8px 20px;
-      font-size: 13px;
+      font-size: 12.5px;
       color: var(--text-soft);
-      margin-top: 10px;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
     }
     .code-block {
       margin-top: 10px;
-      padding: 10px 14px;
+      padding: 11px 14px;
       border-radius: 10px;
-      background: #070a11;
+      background: #050810;
       border: 1px solid var(--border);
-      font-family: ui-monospace, Consolas, monospace;
-      font-size: 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
       color: var(--text-soft);
       white-space: pre-wrap;
       overflow-x: auto;
+      line-height: 1.5;
+    }
+    .table-scroll {
+      overflow-x: auto;
+      padding: 0;
     }
     table.clean-table {
       width: 100%;
+      min-width: 640px;
       border-collapse: collapse;
-      font-size: 13.5px;
+      font-size: 13px;
     }
     table.clean-table th,
     table.clean-table td {
       text-align: left;
-      padding: 12px 14px;
+      padding: 13px 16px;
       border-bottom: 1px solid var(--border);
+      white-space: nowrap;
     }
     table.clean-table th {
+      background: rgba(8, 13, 24, 0.72);
       color: var(--muted);
-      font-size: 12px;
+      font-size: 11px;
+      font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
     }
-    @media (max-width: 920px) {
-      .crm-kpis { grid-template-columns: repeat(2, 1fr); }
-      .crm-shell { grid-template-columns: 1fr; }
+    table.clean-table tbody tr {
+      transition: background 0.12s ease;
+    }
+    table.clean-table tbody tr:hover {
+      background: rgba(99, 102, 241, 0.05);
+    }
+    table.clean-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .policy-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 960px) {
+      .crm-kpis {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .crm-shell {
+        grid-template-columns: 1fr;
+      }
+      .crm-sidebar {
+        position: static;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+      }
     }
     @media (max-width: 620px) {
-      .crm-kpis { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
-      .kpi-box { padding: 14px; }
-      .kpi-num { font-size: 23px; }
-      .crm-sidebar { position: static; display: grid; grid-template-columns: 1fr 1fr; }
-      .side-btn { padding: 10px; font-size: 12px; }
-      .meta-row { grid-template-columns: 1fr; }
-      .crm-item { padding: 16px; }
-      .page-header > div:last-child { width: 100%; justify-content: flex-start !important; flex-wrap: wrap; }
+      .crm-kpis {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+      .kpi-box {
+        padding: 14px 15px;
+      }
+      .kpi-num {
+        font-size: 24px;
+      }
+      .side-btn {
+        padding: 9px 10px;
+        font-size: 12px;
+      }
+      .meta-row {
+        grid-template-columns: 1fr;
+      }
+      .crm-item {
+        padding: 16px;
+      }
+      .policy-bar {
+        width: 100%;
+      }
     }
   </style>
 </head>
@@ -140,14 +254,30 @@
   <header class="navbar">
     <a href="/" class="nav-brand">
       <div class="nav-logo">M</div>
-      <span>Mira AI</span>
+      <span>Mira AI<span class="nav-brand-sub">NovaMart Ops</span></span>
     </a>
 
-    <nav class="nav-links">
-      <a href="/" class="nav-link">Home</a>
-      <a href="/store" class="nav-link">🛍️ NovaMart Store</a>
-      <a href="/support" class="nav-link">🎧 Customer Support</a>
-      <a href="/crm" class="nav-link active">🏢 Company CRM</a>
+    <nav class="nav-links" aria-label="Primary navigation">
+      <a href="/" class="nav-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+        Home
+      </a>
+      <a href="/store" class="nav-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        Store
+      </a>
+      <a href="/support" class="nav-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3Z"/></svg>
+        Support
+      </a>
+      <a href="/login" class="nav-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        Account
+      </a>
+      <a href="/crm" class="nav-link active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        CRM
+      </a>
     </nav>
 
     <div class="nav-right">
@@ -155,17 +285,21 @@
         <span class="dot-green"></span>
         <span id="navEngineText">Loading...</span>
       </div>
-      <button class="btn btn-sm btn-ghost" id="btnOpenSettings">⚙️ LLM Key</button>
+      <button class="btn btn-sm btn-ghost" id="btnOpenSettings">
+        <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        LLM Key
+      </button>
     </div>
   </header>
 
   <main class="page-container">
     <div class="page-header">
       <div>
+        <span class="live-sync-pill"><span class="dot-green"></span>Live sync · 3s</span>
         <h1 class="page-title">Company CRM &amp; Supervisor Console</h1>
-        <p class="page-desc">Auto-syncs every 3 seconds. Monitor OMS &amp; Gateway records, Tier-2 escalations, and guardrail audit trails.</p>
+        <p class="page-desc">Monitor OMS &amp; Gateway records, Tier-2 escalations, live chat takeovers, and guardrail audit trails.</p>
       </div>
-      <div style="display:flex; gap:10px; align-items:center;">
+      <div class="policy-bar">
         <span class="pill pill-blue">OTP Gate: ON</span>
         <span class="pill pill-blue">Tier-1 Cap: $50</span>
         <span class="pill pill-blue">Return Window: 7d</span>
@@ -179,16 +313,16 @@
         <div class="kpi-num" id="kpiTotalOrders">--</div>
         <div class="kpi-lbl">Total Company Orders</div>
       </div>
-      <div class="kpi-box">
-        <div class="kpi-num" style="color:#34d399;" id="kpiMiraResolved">--</div>
+      <div class="kpi-box emerald">
+        <div class="kpi-num" style="color:var(--green-light);" id="kpiMiraResolved">--</div>
         <div class="kpi-lbl">Auto-Resolved by Mira</div>
       </div>
-      <div class="kpi-box">
-        <div class="kpi-num" style="color:#fbbf24;" id="kpiHumanQueue">--</div>
+      <div class="kpi-box amber">
+        <div class="kpi-num" style="color:var(--amber-light);" id="kpiHumanQueue">--</div>
         <div class="kpi-lbl">Tier-2 Supervisor Queue</div>
       </div>
-      <div class="kpi-box">
-        <div class="kpi-num" style="color:#f87171;" id="kpiBlocks">--</div>
+      <div class="kpi-box rose">
+        <div class="kpi-num" style="color:var(--red-light);" id="kpiBlocks">--</div>
         <div class="kpi-lbl">Security &amp; Policy Blocks</div>
       </div>
     </section>
@@ -196,39 +330,54 @@
     <!-- Sidebar + Focused Content Area -->
     <section class="crm-shell">
       <aside class="crm-sidebar">
-        <button class="side-btn active" data-section="orders">📦 Live &amp; Hero Orders</button>
-        <button class="side-btn" data-section="tickets">🎫 Tickets &amp; Live Takeover</button>
-        <button class="side-btn" data-section="kb">📚 Knowledge Base</button>
-        <button class="side-btn" data-section="audit">🛡️ Guardrail Audit Logs</button>
-        <button class="side-btn" data-section="background">🏢 Background Orders (45+)</button>
+        <button class="side-btn active" data-section="orders">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+          Live &amp; Hero Orders
+        </button>
+        <button class="side-btn" data-section="tickets">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          Tickets &amp; Takeover
+        </button>
+        <button class="side-btn" data-section="kb">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          Knowledge Base
+        </button>
+        <button class="side-btn" data-section="audit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+          Guardrail Audit Logs
+        </button>
+        <button class="side-btn" data-section="background">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+          Background Orders
+        </button>
       </aside>
 
-      <div>
+      <div style="min-width:0;">
         <div id="sec-orders" class="crm-list"></div>
         <div id="sec-tickets" class="crm-list hidden"></div>
         <div id="sec-kb" class="hidden">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
             <div>
-              <h3 style="font-size:17px;">Company Policies &amp; Troubleshooting Guides</h3>
-              <p style="font-size:13px; color:var(--muted);">Mira searches these articles via <code>search_knowledge_base()</code> without requiring OTP.</p>
+              <h3 style="font-family:var(--font-display); font-size:17.5px; font-weight:700;">Company Policies &amp; Troubleshooting Guides</h3>
+              <p style="font-size:13px; color:var(--muted); margin-top:2px;">Mira searches these articles via <code class="mono" style="color:var(--accent-light);">search_knowledge_base()</code> without requiring OTP.</p>
             </div>
             <button class="btn btn-sm btn-primary" id="btnOpenKbModal">+ Add Article</button>
           </div>
           <div id="kbArticlesList" class="crm-list"></div>
         </div>
         <div id="sec-audit" class="crm-list hidden"></div>
-        <div id="sec-background" class="card hidden"></div>
+        <div id="sec-background" class="card table-scroll hidden"></div>
       </div>
     </section>
   </main>
 
   <!-- Live Supervisor Takeover Chat Modal -->
-  <div class="modal-backdrop hidden" id="takeoverModal">
-    <div class="modal-card" style="width:620px; max-height:86vh; display:flex; flex-direction:column;">
-      <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:12px; border-bottom:1px solid var(--border);">
+  <div class="modal-backdrop hidden" id="takeoverModal" role="dialog" aria-modal="true" aria-label="Live Ticket Takeover">
+    <div class="modal-card" style="width:640px; max-height:86vh; display:flex; flex-direction:column;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding-bottom:14px; border-bottom:1px solid var(--border);">
         <div>
           <h3 id="toModalTitle" style="font-size:16.5px;">Live Ticket Takeover</h3>
-          <div id="toModalSub" style="font-size:12px; color:var(--muted);"></div>
+          <div id="toModalSub" style="font-size:12px; color:var(--muted); margin-top:2px;"></div>
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <button class="btn btn-xs btn-success-soft" id="btnToggleTakeoverState">👨‍💼 Take Over Chat</button>
@@ -240,17 +389,18 @@
 
       <form id="toReplyForm" style="display:flex; gap:8px; padding-top:12px; border-top:1px solid var(--border);">
         <input type="text" id="toReplyInput" class="input" placeholder="Send live message to customer as Rahul (Tier-2 Supervisor)..." autocomplete="off" />
-        <button type="submit" class="btn btn-primary">Send Reply</button>
+        <button type="submit" class="btn btn-primary" style="flex-shrink:0;">Send Reply</button>
       </form>
     </div>
   </div>
 
   <!-- Add Knowledge Base Article Modal -->
-  <div class="modal-backdrop hidden" id="kbModal">
-    <div class="modal-card" style="width:520px;">
-      <h3 style="margin-bottom:12px;">Add Knowledge Base Article</h3>
+  <div class="modal-backdrop hidden" id="kbModal" role="dialog" aria-modal="true" aria-label="Add Knowledge Base Article">
+    <div class="modal-card" style="width:540px;">
+      <h3 style="margin-bottom:6px;">Add Knowledge Base Article</h3>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:16px;">Articles become immediately searchable by Mira across chat and voice sessions.</p>
       <form id="kbCreateForm">
-        <div style="display:grid; grid-template-columns:1fr 2fr; gap:10px;">
+        <div style="display:grid; grid-template-columns:1fr 1.8fr; gap:12px;">
           <div class="form-group">
             <label>Category</label>
             <select id="kbCategory" class="input">
@@ -272,7 +422,7 @@
           <label>Official Guidance / Steps</label>
           <textarea id="kbContent" class="input" rows="4" placeholder="Write the exact troubleshooting steps or policy Mira should share..." required></textarea>
         </div>
-        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:14px;">
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
           <button type="button" class="btn btn-ghost" id="btnCloseKbModal">Cancel</button>
           <button type="submit" class="btn btn-primary">Save Article</button>
         </div>
@@ -281,11 +431,11 @@
   </div>
 
   <!-- LLM Key Modal -->
-  <div class="modal-backdrop hidden" id="settingsModal">
+  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-label="Configure Mira's AI Engine">
     <div class="modal-card">
-      <h3 style="margin-bottom:8px;">Configure Mira's AI Engine</h3>
-      <p style="font-size:13px; color:var(--muted); margin-bottom:16px;">
-        Switch between the built-in zero-key engine or paste a Gemini / OpenAI API key.
+      <h3 style="margin-bottom:6px;">Configure Mira's AI Engine</h3>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:18px;">
+        Switch between the built-in zero-key engine or paste a Gemini, OpenAI, or Groq API key.
       </p>
       <div class="form-group">
         <label>Provider</label>
@@ -299,7 +449,7 @@
         <label>API Key</label>
         <input type="password" id="apiKeyInput" class="input" placeholder="Paste API key..." />
       </div>
-      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
         <button class="btn btn-ghost" id="btnCloseSettings">Cancel</button>
         <button class="btn btn-primary" id="btnSaveSettings">Save Engine</button>
       </div>

@@ -4,41 +4,194 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NovaMart Account — Mira AI</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%2306b6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='18' fill='%23fff'%3EM%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/static/shared.css" />
   <style>
-    .auth-card { max-width: 480px; margin: 42px auto; }
-    .auth-tabs { display:flex; gap:8px; margin-bottom:22px; }
-    .auth-tab { flex:1; }
-    .auth-tab.active { background:var(--accent); color:#fff; }
-    #authMessage { margin-top:14px; font-size:13px; min-height:20px; }
+    .auth-shell {
+      display: grid;
+      place-items: center;
+      min-height: calc(100vh - 150px);
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 460px;
+      padding: 32px 30px;
+      border-radius: 20px;
+      box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .auth-badge {
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(6, 182, 212, 0.16));
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      color: var(--accent-light);
+      display: grid;
+      place-items: center;
+      margin-bottom: 18px;
+    }
+    .auth-tabs {
+      display: flex;
+      gap: 4px;
+      margin: 22px 0;
+      background: var(--bg-inset);
+      padding: 4px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+    }
+    .auth-tab {
+      flex: 1;
+      border-color: transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 8px;
+      box-shadow: none;
+    }
+    .auth-tab:hover:not(:disabled) {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+      border-color: transparent;
+    }
+    .auth-tab.active {
+      background: linear-gradient(180deg, rgba(99, 102, 241, 0.95), rgba(79, 70, 229, 0.95));
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(99, 102, 241, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+    #authMessage {
+      margin-top: 14px;
+      font-size: 13px;
+      font-weight: 500;
+      min-height: 20px;
+      text-align: center;
+    }
+    .auth-foot {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .auth-foot a {
+      color: var(--accent-light);
+      font-weight: 600;
+    }
+    .auth-foot a:hover {
+      text-decoration: underline;
+    }
+    @media (max-width: 520px) {
+      .auth-card {
+        padding: 24px 20px;
+      }
+    }
   </style>
 </head>
 <body>
   <header class="navbar">
-    <a href="/" class="nav-brand"><div class="nav-logo">M</div><span>Mira AI</span></a>
-    <nav class="nav-links">
-      <a href="/store" class="nav-link">🛍️ NovaMart Store</a>
-      <a href="/support" class="nav-link">🎧 Customer Support</a>
+    <a href="/" class="nav-brand">
+      <div class="nav-logo">M</div>
+      <span>Mira AI<span class="nav-brand-sub">NovaMart Ops</span></span>
+    </a>
+
+    <nav class="nav-links" aria-label="Primary navigation">
+      <a href="/" class="nav-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+        Home
+      </a>
+      <a href="/store" class="nav-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        Store
+      </a>
+      <a href="/support" class="nav-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3Z"/></svg>
+        Support
+      </a>
+      <a href="/login" class="nav-link active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        Account
+      </a>
+      <a href="/crm" class="nav-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        CRM
+      </a>
     </nav>
+
+    <div class="nav-right">
+      <div class="engine-badge">
+        <span class="dot-green"></span>
+        <span id="navEngineText">Loading...</span>
+      </div>
+      <button class="btn btn-sm btn-ghost" id="btnOpenSettings">
+        <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        LLM Key
+      </button>
+    </div>
   </header>
-  <main class="page-container">
+
+  <main class="page-container auth-shell">
     <section class="card auth-card">
-      <h1 class="page-title" style="font-size:28px;">Your NovaMart account</h1>
-      <p class="page-desc">Create an account once, then Mira will use your own customer profile and orders.</p>
+      <div class="auth-badge">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+      </div>
+      <h1 class="page-title" style="font-size:26px;">Your NovaMart account</h1>
+      <p class="page-desc" style="font-size:13.5px;">Create an account once, then Mira will use your own customer profile and orders automatically.</p>
       <div class="auth-tabs">
         <button class="btn btn-ghost auth-tab active" id="tabLogin">Log in</button>
         <button class="btn btn-ghost auth-tab" id="tabSignup">Create account</button>
       </div>
       <form id="authForm">
-        <div class="form-group hidden" id="nameGroup"><label>Full name</label><input class="input" id="authName" autocomplete="name" /></div>
-        <div class="form-group"><label>Email</label><input class="input" id="authEmail" type="email" required autocomplete="email" /></div>
-        <div class="form-group hidden" id="phoneGroup"><label>Phone</label><input class="input" id="authPhone" inputmode="tel" autocomplete="tel" /></div>
-        <div class="form-group"><label>Password <span id="passwordHint" style="color:var(--muted);">(8+ characters)</span></label><input class="input" id="authPassword" type="password" required minlength="8" autocomplete="current-password" /></div>
-        <button class="btn btn-primary" style="width:100%;" id="authSubmit">Log in</button>
+        <div class="form-group hidden" id="nameGroup">
+          <label for="authName">Full name</label>
+          <input class="input" id="authName" placeholder="Aarav Sharma" autocomplete="name" />
+        </div>
+        <div class="form-group">
+          <label for="authEmail">Email address</label>
+          <input class="input" id="authEmail" type="email" placeholder="you@example.com" required autocomplete="email" />
+        </div>
+        <div class="form-group hidden" id="phoneGroup">
+          <label for="authPhone">Phone number</label>
+          <input class="input" id="authPhone" placeholder="9876543210" inputmode="tel" autocomplete="tel" />
+        </div>
+        <div class="form-group">
+          <label for="authPassword">Password <span id="passwordHint" style="color:var(--muted); font-weight:500;">(8+ characters)</span></label>
+          <input class="input" id="authPassword" type="password" placeholder="••••••••" required minlength="8" autocomplete="current-password" />
+        </div>
+        <button class="btn btn-primary" style="width:100%; margin-top:6px; padding:11px 18px;" id="authSubmit">Log in</button>
       </form>
       <div id="authMessage"></div>
+      <div class="auth-foot">
+        Just exploring? <a href="/support">Continue to Mira Support as guest →</a>
+      </div>
     </section>
   </main>
+
+  <!-- LLM Key Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-label="Configure Mira's AI Engine">
+    <div class="modal-card">
+      <h3 style="margin-bottom:6px;">Configure Mira's AI Engine</h3>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:18px;">
+        Switch between the built-in zero-key engine or paste a Gemini, OpenAI, or Groq API key.
+      </p>
+      <div class="form-group">
+        <label>Provider</label>
+        <select id="providerSelect" class="input">
+          <option value="gemini">Google Gemini (gemini-3-flash-preview • Fast)</option>
+          <option value="openai">OpenAI (gpt-4o-mini)</option>
+          <option value="local">Built-in Smart Deterministic Engine</option>
+        </select>
+      </div>
+      <div class="form-group" id="apiKeyGroup">
+        <label>API Key</label>
+        <input type="password" id="apiKeyInput" class="input" placeholder="Paste API key..." />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
+        <button class="btn btn-ghost" id="btnCloseSettings">Cancel</button>
+        <button class="btn btn-primary" id="btnSaveSettings">Save Engine</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/static/shared.js"></script>
   <script src="/static/login.js"></script>
 </body>

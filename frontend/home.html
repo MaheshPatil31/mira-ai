@@ -4,21 +4,37 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mira AI — Autonomous Customer Support Platform</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%2306b6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='18' fill='%23fff'%3EM%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/static/shared.css" />
 </head>
 <body>
   <header class="navbar">
     <a href="/" class="nav-brand">
       <div class="nav-logo">M</div>
-      <span>Mira AI</span>
+      <span>Mira AI<span class="nav-brand-sub">NovaMart Ops</span></span>
     </a>
 
-    <nav class="nav-links">
-      <a href="/" class="nav-link active">Home</a>
-      <a href="/store" class="nav-link">🛍️ NovaMart Store</a>
-      <a href="/support" class="nav-link">🎧 Customer Support</a>
-      <a href="/login" class="nav-link">👤 Account / Login</a>
-      <a href="/crm" class="nav-link">🏢 Company CRM</a>
+    <nav class="nav-links" aria-label="Primary navigation">
+      <a href="/" class="nav-link active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+        Home
+      </a>
+      <a href="/store" class="nav-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        Store
+      </a>
+      <a href="/support" class="nav-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3Z"/></svg>
+        Support
+      </a>
+      <a href="/login" class="nav-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        Account
+      </a>
+      <a href="/crm" class="nav-link">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        CRM
+      </a>
     </nav>
 
     <div class="nav-right">
@@ -26,64 +42,133 @@
         <span class="dot-green"></span>
         <span id="navEngineText">Loading...</span>
       </div>
-      <button class="btn btn-sm btn-ghost" id="btnOpenSettings">⚙️ LLM Key</button>
+      <button class="btn btn-sm btn-ghost" id="btnOpenSettings">
+        <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        LLM Key
+      </button>
     </div>
   </header>
 
   <main class="page-container">
     <section class="hero-banner">
-      <span class="hero-eyebrow">NovaMart Autonomous Operations</span>
-      <h1>Meet Mira — Your Voice &amp; Chat Customer Care Executive</h1>
+      <span class="hero-eyebrow">
+        <span class="hero-eyebrow-dot"></span>
+        NovaMart Autonomous Customer Operations
+      </span>
+      <h1>Meet Mira — Your <span class="hero-gradient-text">Voice &amp; Chat</span> Customer Care Executive</h1>
       <p>
-        Experience every side of modern AI customer operations across three clean, dedicated portals—from shopping as a customer, to talking with Mira over Voice or Chat, to supervising backend guardrails.
+        Experience every layer of modern AI customer operations across three focused portals—from placing live orders, to speaking naturally with Mira, to supervising guardrails and Tier-2 escalations.
       </p>
+      <div class="hero-cta-row">
+        <a href="/support" class="btn btn-primary">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+          Talk to Mira
+        </a>
+        <a href="/store" class="btn btn-ghost">Simulate an Order</a>
+      </div>
+      <div class="hero-chips">
+        <span class="hero-chip">OTP Identity Gate</span>
+        <span class="hero-chip">English · हिंदी · Hinglish</span>
+        <span class="hero-chip">$50 Auto-Refund Policy</span>
+        <span class="hero-chip">Full-Duplex Voice &amp; Barge-In</span>
+        <span class="hero-chip">Live Human Takeover</span>
+      </div>
     </section>
 
     <section class="portal-grid">
       <!-- Portal 1: Storefront -->
       <a href="/store" class="portal-card">
         <div>
-          <div class="portal-icon">🛍️</div>
-          <h3>1. NovaMart Store</h3>
+          <div class="portal-top">
+            <div class="portal-icon indigo">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+            </div>
+            <span class="portal-step">01 / STORE</span>
+          </div>
+          <h3>NovaMart Storefront</h3>
           <p>
-            Browse products, place live orders under your own phone number, and optionally simulate payment webhook drops or damaged deliveries.
+            Browse products, place live orders under your own profile, and inject real-world payment webhook drops or shipping incidents.
           </p>
+          <ul class="portal-features">
+            <li>Separate order &amp; payment tracking per item</li>
+            <li>One-click payment glitch &amp; delivery simulation</li>
+            <li>Deep-link straight into Mira Support</li>
+          </ul>
         </div>
-        <span class="btn btn-ghost" style="width:100%;">Open Storefront →</span>
+        <span class="btn btn-ghost" style="width:100%;">Open Storefront <span class="btn-arrow">→</span></span>
       </a>
 
       <!-- Portal 2: Customer Support -->
-      <a href="/support" class="portal-card" style="border-color: rgba(99, 102, 241, 0.55);">
+      <a href="/support" class="portal-card featured">
         <div>
-          <div class="portal-icon" style="background: rgba(6, 182, 212, 0.16);">🎙️</div>
-          <h3>2. Talk to Mira (Chat &amp; Voice)</h3>
+          <div class="portal-top">
+            <div class="portal-icon cyan">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            </div>
+            <span class="pill pill-blue">Recommended</span>
+          </div>
+          <h3>Talk to Mira (Chat &amp; Voice)</h3>
           <p>
-            A clean, distraction-free customer support portal. Verify via OTP, speak naturally on a live voice call, or chat to resolve payment, delivery, and refund issues.
+            A distraction-free customer care experience. Verify with OTP, talk over continuous Neural Voice, or chat with rich interactive order cards.
           </p>
+          <ul class="portal-features">
+            <li>Animated executive avatar with real-time lip-sync</li>
+            <li>Interactive order steppers &amp; refund receipts</li>
+            <li>Automated transactional email inbox</li>
+          </ul>
         </div>
-        <span class="btn btn-primary" style="width:100%;">Talk to Mira →</span>
+        <span class="btn btn-primary" style="width:100%;">Launch Support Portal <span class="btn-arrow">→</span></span>
       </a>
 
       <!-- Portal 3: Company CRM -->
       <a href="/crm" class="portal-card">
         <div>
-          <div class="portal-icon" style="background: rgba(16, 185, 129, 0.16);">🏢</div>
-          <h3>3. Company CRM &amp; Supervisor</h3>
+          <div class="portal-top">
+            <div class="portal-icon emerald">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            </div>
+            <span class="portal-step">03 / OPS</span>
+          </div>
+          <h3>Company CRM &amp; Supervisor</h3>
           <p>
-            Inspect the live OMS &amp; Payment Gateway tables, review security guardrail blocks, approve escalated high-value refunds (&gt; $50), or reset demo data.
+            Monitor live OMS and payment gateway tables, inspect guardrail blocks, approve high-value Tier-2 refunds (&gt; $50), or take over live chats.
           </p>
+          <ul class="portal-features">
+            <li>Auto-syncing KPI dashboard every 3 seconds</li>
+            <li>Live human supervisor chat takeover</li>
+            <li>Knowledge Base manager &amp; audit trails</li>
+          </ul>
         </div>
-        <span class="btn btn-ghost" style="width:100%;">Open Company CRM →</span>
+        <span class="btn btn-ghost" style="width:100%;">Open Company CRM <span class="btn-arrow">→</span></span>
       </a>
+    </section>
+
+    <section class="arch-strip" aria-label="Platform capabilities">
+      <div class="arch-item">
+        <span class="arch-label">Guardrails</span>
+        <span class="arch-value">OTP · $50 Cap · 7-Day Window</span>
+      </div>
+      <div class="arch-item">
+        <span class="arch-label">Voice Pipeline</span>
+        <span class="arch-value">16kHz Filtered VAD + Neural TTS</span>
+      </div>
+      <div class="arch-item">
+        <span class="arch-label">Knowledge Retrieval</span>
+        <span class="arch-value">pgvector HNSW + Keyword Fallback</span>
+      </div>
+      <div class="arch-item">
+        <span class="arch-label">Persistence</span>
+        <span class="arch-value">Supabase Postgres / SQLite</span>
+      </div>
     </section>
   </main>
 
   <!-- LLM Key Modal -->
-  <div class="modal-backdrop hidden" id="settingsModal">
+  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-label="Configure Mira's AI Engine">
     <div class="modal-card">
-      <h3 style="margin-bottom:8px;">Configure Mira's AI Engine</h3>
-      <p style="font-size:13px; color:var(--muted); margin-bottom:16px;">
-        Switch between the built-in zero-key engine or paste a Gemini / OpenAI API key for full generative conversations.
+      <h3 style="margin-bottom:6px;">Configure Mira's AI Engine</h3>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:18px;">
+        Switch between the built-in zero-key engine or paste a Gemini, OpenAI, or Groq API key for full generative conversations.
       </p>
       <div class="form-group">
         <label>Provider</label>
@@ -97,7 +182,7 @@
         <label>API Key</label>
         <input type="password" id="apiKeyInput" class="input" placeholder="Paste API key..." />
       </div>
-      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
         <button class="btn btn-ghost" id="btnCloseSettings">Cancel</button>
         <button class="btn btn-primary" id="btnSaveSettings">Save Engine</button>
       </div>

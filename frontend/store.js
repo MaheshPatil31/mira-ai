@@ -84,17 +84,17 @@ function renderCatalog() {
       <div class="prod-card ${sel ? "selected" : ""}" onclick="toggleProduct('${p.sku}')">
         <div>
           <div class="prod-head">
-            <span class="prod-emoji">${p.icon}</span>
+            <span class="prod-emoji-tile">${p.icon}</span>
             <span class="prod-price">$${p.price.toFixed(2)}</span>
           </div>
           <div class="prod-title">${escapeHtml(p.name)}</div>
           <div class="prod-copy">${escapeHtml(p.desc)}</div>
         </div>
-        <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div class="prod-foot">
           <span class="pill ${under50 ? "pill-green" : "pill-amber"}">
             ${under50 ? "≤ $50 Auto-Refund" : "> $50 Supervisor Cap"}
           </span>
-          <span style="font-size:12.5px; font-weight:700; color:${sel ? "#67e8f9" : "var(--muted)"};">
+          <span class="prod-select-state ${sel ? "on" : "off"}">
             ${sel ? "✓ In Cart" : "+ Select"}
           </span>
         </div>
@@ -170,18 +170,19 @@ async function submitCheckout(e) {
     const banner = document.getElementById("receiptBanner");
     banner.classList.remove("hidden");
     banner.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-        <div>
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:4px;">
           <div style="font-size:17px; font-weight:800; color:#6ee7b7;">
-            🎉 ${orderList.length} Separate Order${orderList.length === 1 ? "" : "s"} Placed
+            ${orderList.length} Separate Order${orderList.length === 1 ? "" : "s"} Placed
           </div>
-          <div style="font-size:13.5px; color:var(--text-soft); margin-top:4px;">Each selected product has its own order, payment, shipment, and issue state.</div>
+          <span class="pill pill-green">Live</span>
         </div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <div style="font-size:13px; color:var(--text-soft); margin-bottom:10px;">Each selected product has its own order, payment, shipment, and issue state.</div>
+        <div>
           ${orderList.map((o) => {
             const chatUrl = `/support?mode=chat&phone=${encodeURIComponent(d.customer.phone)}&prompt=${encodeURIComponent(o.suggested_prompt)}`;
             const voiceUrl = `/support?mode=voice&phone=${encodeURIComponent(d.customer.phone)}&prompt=${encodeURIComponent(o.suggested_prompt)}`;
-            return `<span class="mono" style="align-self:center;">${o.order_id}</span><a href="${chatUrl}" class="btn btn-sm btn-primary">💬 Ask Mira</a><a href="${voiceUrl}" class="btn btn-sm btn-ghost">🎙️ Voice</a>`;
+            return `<div class="receipt-order-row"><span class="mono" style="font-weight:700; color:var(--accent-light);">${o.order_id}</span><div style="display:flex; gap:8px; flex-wrap:wrap;"><a href="${chatUrl}" class="btn btn-xs btn-primary">Ask Mira</a><a href="${voiceUrl}" class="btn btn-xs btn-ghost">Voice Call</a></div></div>`;
           }).join("")}
         </div>
       </div>
@@ -211,24 +212,24 @@ async function loadCustomerOrders() {
       const supportUrl = `/support?mode=chat&phone=${encodeURIComponent(phone)}&prompt=${encodeURIComponent(prompt)}`;
       return `
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <span class="mono" style="font-weight:800; font-size:15px; color:#a5b4fc;">${o.id}</span>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span class="mono" style="font-weight:700; font-size:14.5px; color:var(--accent-light);">${o.id}</span>
           <span class="pill ${statusPillClass(o.status)}">OMS: ${o.status}</span>
         </div>
-        <div style="font-weight:700; margin-top:6px;">${escapeHtml(items)} — $${o.total_amount.toFixed(2)}</div>
+        <div style="font-weight:700; font-size:15px; margin-top:8px;">${escapeHtml(items)} <span style="color:var(--muted); font-weight:600;">· $${o.total_amount.toFixed(2)}</span></div>
         <div class="order-meta-grid">
           <div><strong>Payment:</strong> <span class="pill ${statusPillClass(o.payment_status)}">${o.payment_status}</span></div>
           <div><strong>Shipment:</strong> ${o.shipment_status}</div>
-          <div><strong>Courier:</strong> ${o.carrier} (${o.tracking_id})</div>
-          <div><strong>Refund Ref:</strong> ${o.refund_ref || "—"}</div>
+          <div><strong>Courier:</strong> ${o.carrier} <span class="mono" style="color:var(--muted);">(${o.tracking_id})</span></div>
+          <div><strong>Refund Ref:</strong> <span class="mono">${o.refund_ref || "—"}</span></div>
         </div>
-        <div style="font-size:12.5px; color:var(--muted); margin-bottom:14px;">📍 ${escapeHtml(o.shipping_address)}</div>
+        <div style="font-size:12.5px; color:var(--muted); margin-bottom:14px;">${escapeHtml(o.shipping_address)}</div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding-top:12px; border-top:1px solid var(--border);">
-          <a href="${supportUrl}" class="btn btn-xs btn-primary">🎧 Ask Mira →</a>
+          <a href="${supportUrl}" class="btn btn-xs btn-primary">Ask Mira →</a>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button class="btn btn-xs btn-ghost" onclick="triggerGlitch('${o.id}', 'payment_glitch')">⚡ Break Sync</button>
-            <button class="btn btn-xs btn-ghost" onclick="triggerGlitch('${o.id}', 'dispatch_now')">🚚 Dispatch</button>
-            <button class="btn btn-xs btn-ghost" onclick="triggerGlitch('${o.id}', 'deliver_today')">📦 Deliver</button>
+            <button class="btn btn-xs btn-ghost" onclick="triggerGlitch('${o.id}', 'payment_glitch')">Break Sync</button>
+            <button class="btn btn-xs btn-ghost" onclick="triggerGlitch('${o.id}', 'dispatch_now')">Dispatch</button>
+            <button class="btn btn-xs btn-ghost" onclick="triggerGlitch('${o.id}', 'deliver_today')">Deliver</button>
           </div>
         </div>
       </div>`;
